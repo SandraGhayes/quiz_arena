@@ -27,7 +27,52 @@ The app will include:
 - **SQLite** – Save data on the phone.
 - **Dio** – Connect to the quiz API.
 - **Open Trivia Database API** – Get quiz questions.
-- **Provider or Bloc** – Manage app data and updates.
+- **Provider** – Manage app data and updates.
+
+## Team Decisions
+
+Please follow these so our parts fit together. If you need to change one, tell the team and update this section.
+
+### State management
+We use **Provider** (`ChangeNotifier` + `ChangeNotifierProvider`), not Bloc. Put state classes in `lib/providers/`.
+
+### Folder structure
+```
+lib/
+  main.dart                 app entry point and themes
+  models/                   plain data classes (Question, Player, ...)
+  providers/                ChangeNotifier state classes
+  services/                 APIs, databases, scoring, other logic without UI
+  screens/                  one file per screen
+    <feature>/              screens and widgets for one feature
+```
+
+### Questions (shared by all game modes)
+- `lib/models/question.dart` is the shared `Question` model. Its fields match the Open Trivia DB response: `text`, `category`, `difficulty`, `correctAnswer`, `incorrectAnswers`. The answer buttons are shuffled once when a question is created.
+- `lib/services/question_source.dart` is the shared interface: `getQuestions(amount, category, difficulty)`. Any place that gets questions (the API with Dio, the offline SQLite cache, custom packs) should implement it. Game modes then work with all of them.
+- `SampleQuestionSource` returns 20 built-in questions and is only a placeholder. **Member 2:** add an `ApiQuestionSource` that implements `QuestionSource`, then swap it in inside `pass_and_play_setup_screen.dart`. **Member 4:** the offline cache can implement the same interface.
+
+### Scoring
+`lib/services/score_calculator.dart` is the one place where points are calculated:
+- correct answer: **100** points
+- speed bonus: up to **+50**, depending on how much time was left
+- streak bonus: **+10** for each correct answer in a row after the first, up to **+50**
+- wrong answer or time ran out: **0**
+
+**Member 2** owns these rules and can change the numbers. Every mode that uses `ScoreCalculator` picks up the change automatically.
+
+### Pass-and-play (Member 3, done)
+- 2–4 players on one phone, each with a different name (max 15 characters).
+- Everyone gets the same questions in the same order, with 20 seconds per question. Each player plays their whole turn, then passes the phone.
+- After an answer, a player only sees whether they were right. The correct answers appear on the results screen at the end, so earlier players can't tell later ones.
+- The highest score wins. If scores are equal, the lower total answer time wins. If both are equal, it's a tie.
+- **Pass-and-play scores do NOT count on the leaderboards**, because we can't check who played on a shared phone.
+
+### Home screen
+`lib/screens/home_screen.dart` is a placeholder with only a Pass & Play button. **Member 5** can redesign it. Just keep a button that opens `PassAndPlaySetupScreen`.
+
+### Tests
+The template counter test was removed because it tested the old demo app.
 
 ## How to Run the Project
 
