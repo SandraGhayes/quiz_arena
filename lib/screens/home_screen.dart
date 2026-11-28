@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'pass_and_play/pass_and_play_setup_screen.dart';
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -19,7 +21,13 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 32),
               FilledButton.icon(
-                onPressed: null,
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => const PassAndPlaySetupScreen(),
+                    ),
+                  );
+                },
                 icon: const Icon(Icons.groups),
                 label: const Text('Pass & Play'),
               ),
