@@ -26,4 +26,16 @@ class ScoreCalculator {
 
     return basePoints + speedBonus + streakBonus;
   }
+
+  static int compareResults(
+    int pointsA,
+    int timeMsA,
+    int pointsB,
+    int timeMsB,
+  ) {
+    if (pointsA != pointsB) {
+      return pointsB.compareTo(pointsA);
+    }
+    return timeMsA.compareTo(timeMsB);
+  }
 }
