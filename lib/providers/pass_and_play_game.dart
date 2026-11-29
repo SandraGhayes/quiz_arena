@@ -40,12 +40,8 @@ class PassAndPlayGame extends ChangeNotifier {
 
   List<Player> get rankedPlayers {
     List<Player> sorted = List.of(players);
-    sorted.sort((a, b) {
-      if (a.score != b.score) {
-        return b.score.compareTo(a.score);
-      }
-      return a.totalTimeMs.compareTo(b.totalTimeMs);
-    });
+    sorted.sort((a, b) => ScoreCalculator.compareResults(
+        a.score, a.totalTimeMs, b.score, b.totalTimeMs));
     return sorted;
   }
 
@@ -53,8 +49,9 @@ class PassAndPlayGame extends ChangeNotifier {
     Player best = rankedPlayers.first;
     return players
         .where((player) =>
-            player.score == best.score &&
-            player.totalTimeMs == best.totalTimeMs)
+            ScoreCalculator.compareResults(player.score, player.totalTimeMs,
+                best.score, best.totalTimeMs) ==
+            0)
         .toList();
   }
 

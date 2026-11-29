@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'challenges/challenges_screen.dart';
 import 'pass_and_play/pass_and_play_setup_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -30,6 +31,18 @@ class HomeScreen extends StatelessWidget {
                 },
                 icon: const Icon(Icons.groups),
                 label: const Text('Pass & Play'),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => const ChallengesScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.sports_kabaddi),
+                label: const Text('Friend Challenges'),
               ),
             ],
           ),

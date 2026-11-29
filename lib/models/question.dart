@@ -14,6 +14,26 @@ class Question {
     required this.incorrectAnswers,
   }) : answers = [correctAnswer, ...incorrectAnswers]..shuffle();
 
+  factory Question.fromMap(Map<String, dynamic> map) {
+    return Question(
+      text: map['text'] as String,
+      category: map['category'] as String,
+      difficulty: map['difficulty'] as String,
+      correctAnswer: map['correctAnswer'] as String,
+      incorrectAnswers: List<String>.from(map['incorrectAnswers'] as List),
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'text': text,
+      'category': category,
+      'difficulty': difficulty,
+      'correctAnswer': correctAnswer,
+      'incorrectAnswers': incorrectAnswers,
+    };
+  }
+
   bool isCorrect(String? answer) {
     return answer == correctAnswer;
   }

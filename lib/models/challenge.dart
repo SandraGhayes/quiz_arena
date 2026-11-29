@@ -1,0 +1,139 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'question.dart';
+
+class ChallengeScore {
+  final int points;
+  final int correct;
+  final int timeMs;
+
+  ChallengeScore({
+    required this.points,
+    required this.correct,
+    required this.timeMs,
+  });
+
+  factory ChallengeScore.fromMap(Map<String, dynamic> map) {
+    return ChallengeScore(
+      points: (map['points'] ?? 0) as int,
+      correct: (map['correct'] ?? 0) as int,
+      timeMs: (map['timeMs'] ?? 0) as int,
+    );
+  }
+}
+
+class Challenge {
+  static const String pending = 'pending';
+  static const String accepted = 'accepted';
+  static const String completed = 'completed';
+  static const String declined = 'declined';
+
+  final String id;
+  final String fromUid;
+  final String fromNickname;
+  final String toUid;
+  final String toNickname;
+  final String status;
+  final String? category;
+  final String? difficulty;
+  final List<Question> questions;
+  final Map<String, ChallengeScore> scores;
+  final String? winnerUid;
+  final DateTime? createdAt;
+
+  Challenge({
+    required this.id,
+    required this.fromUid,
+    required this.fromNickname,
+    required this.toUid,
+    required this.toNickname,
+    required this.status,
+    required this.category,
+    required this.difficulty,
+    required this.questions,
+    required this.scores,
+    required this.winnerUid,
+    required this.createdAt,
+  });
+
+  factory Challenge.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    Map<String, dynamic> data = doc.data() ?? {};
+
+    List<Question> questions = [];
+    for (var item in (data['questions'] ?? []) as List) {
+      questions.add(Question.fromMap(Map<String, dynamic>.from(item as Map)));
+    }
+
+    Map<String, ChallengeScore> scores = {};
+    Map rawScores = (data['scores'] ?? {}) as Map;
+    rawScores.forEach((uid, value) {
+      scores[uid as String] =
+          ChallengeScore.fromMap(Map<String, dynamic>.from(value as Map));
+    });
+
+    Timestamp? created = data['createdAt'] as Timestamp?;
+
+    return Challenge(
+      id: doc.id,
+      fromUid: (data['fromUid'] ?? '') as String,
+      fromNickname: (data['fromNickname'] ?? '') as String,
+      toUid: (data['toUid'] ?? '') as String,
+      toNickname: (data['toNickname'] ?? '') as String,
+      status: (data['status'] ?? pending) as String,
+      category: data['category'] as String?,
+      difficulty: data['difficulty'] as String?,
+      questions: questions,
+      scores: scores,
+      winnerUid: data['winnerUid'] as String?,
+      createdAt: created?.toDate(),
+    );
+  }
+
+  bool get isCompleted => status == completed;
+
+  bool get isDeclined => status == declined;
+
+  bool get isTie => isCompleted && winnerUid == null;
+
+  bool hasSubmitted(String uid) => scores.containsKey(uid);
+
+  String opponentUid(String myUid) => myUid == fromUid ? toUid : fromUid;
+
+  String opponentNickname(String myUid) =>
+      myUid == fromUid ? toNickname : fromNickname;
+
+  bool canPlay(String uid) {
+    if (hasSubmitted(uid)) {
+      return false;
+    }
+    if (uid == fromUid) {
+      return status == pending || status == accepted;
+    }
+    return status == accepted;
+  }
+
+  bool canRespond(String uid) => uid == toUid && status == pending;
+
+  String statusText(String uid) {
+    String opponent = opponentNickname(uid);
+    if (isDeclined) {
+      return uid == toUid ? 'You declined' : '$opponent declined';
+    }
+    if (isCompleted) {
+      if (isTie) {
+        return "It's a tie";
+      }
+      return winnerUid == uid ? 'You won' : 'You lost';
+    }
+    if (canRespond(uid)) {
+      return 'New challenge from $opponent';
+    }
+    if (canPlay(uid)) {
+      return 'Your turn to play';
+    }
+    if (status == pending && !hasSubmitted(toUid)) {
+      return 'Waiting for $opponent to accept';
+    }
+    return 'Waiting for $opponent to play';
+  }
+}
