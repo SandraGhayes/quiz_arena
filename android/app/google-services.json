@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "67501471970",
+    "project_id": "quiz-arena-b8d48",
+    "storage_bucket": "quiz-arena-b8d48.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:67501471970:android:73e87ae6d0eb3bb84c46bb",
+        "android_client_info": {
+          "package_name": "com.quizarena.quiz_arena"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCnDCq7vYorXpXXr0N_jKjarS9UtcqTif0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
