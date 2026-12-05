@@ -20,8 +20,8 @@ class LocalDatabase {
       path,
       password: password,
       version: version,
-      onConfigure: _onConfigure,
-      onCreate: _onCreate,
+      onConfigure: configure,
+      onCreate: createTables,
     );
   }
 
@@ -33,11 +33,11 @@ class LocalDatabase {
     }
   }
 
-  Future<void> _onConfigure(Database db) async {
+  static Future<void> configure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
   }
 
-  Future<void> _onCreate(Database db, int version) async {
+  static Future<void> createTables(Database db, int version) async {
     Batch batch = db.batch();
     for (String statement in _createStatements) {
       batch.execute(statement);
