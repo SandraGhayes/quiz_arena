@@ -41,6 +41,7 @@ dependencies:
   sqflite_sqlcipher: ^3.4.1
   path: ^1.9.1
   sqflite_common: ^2.5.17
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
