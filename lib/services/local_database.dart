@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
@@ -5,17 +6,40 @@ class LocalDatabase {
   static const String fileName = 'quiz_arena.db';
   static const int version = 1;
 
-  final String password;
+  final Future<String> Function() _password;
   Future<Database>? _database;
 
-  LocalDatabase({required this.password});
+  LocalDatabase({required Future<String> Function() password})
+    : _password = password;
 
   Future<Database> get database {
     return _database ??= _open();
   }
 
   Future<Database> _open() async {
-    String path = join(await getDatabasesPath(), fileName);
+    try {
+      String path = join(await getDatabasesPath(), fileName);
+      String password = await _password();
+      Database db;
+      try {
+        db = await _openFile(path, password);
+      } on DatabaseException catch (error) {
+        if (!_isWrongKey(error)) {
+          rethrow;
+        }
+        debugPrint('Local database could not be unlocked, creating a new one');
+        await deleteDatabase(path);
+        db = await _openFile(path, password);
+      }
+      debugPrint('Local database opened');
+      return db;
+    } catch (e) {
+      _database = null;
+      rethrow;
+    }
+  }
+
+  Future<Database> _openFile(String path, String password) {
     return openDatabase(
       path,
       password: password,
@@ -25,11 +49,16 @@ class LocalDatabase {
     );
   }
 
+  bool _isWrongKey(DatabaseException error) {
+    return error.toString().toLowerCase().contains('file is not a database');
+  }
+
   Future<void> close() async {
     Future<Database>? database = _database;
     _database = null;
     if (database != null) {
       await (await database).close();
+      debugPrint('Local database closed');
     }
   }
 

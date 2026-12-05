@@ -1,14 +1,36 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'screens/firebase_error_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/user_account/splash_screen.dart';
+import 'services/database_key.dart';
+import 'services/database_lifecycle.dart';
+import 'services/local_database.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const QuizArenaApp());
+
+  DatabaseKey databaseKey = DatabaseKey(SecureSecretStore());
+  LocalDatabase localDatabase = LocalDatabase(
+    password: () => databaseKey.value,
+  );
+  DatabaseLifecycle(localDatabase.close).start();
+  localDatabase.database.then(
+    (_) {},
+    onError: (Object error) {
+      debugPrint('Local database could not be opened: $error');
+    },
+  );
+
+  runApp(
+    Provider<LocalDatabase>.value(
+      value: localDatabase,
+      child: const QuizArenaApp(),
+    ),
+  );
 }
 
 Future<void> _initializeFirebase() async {
