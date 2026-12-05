@@ -8,7 +8,7 @@ import 'package:quiz_arena/screens/home_screen.dart';
 import 'package:quiz_arena/screens/pass_and_play/pass_and_play_setup_screen.dart';
 
 void main() {
-  testWidgets('opens home after Firebase initialization completes', (
+  testWidgets('keeps the splash visible for two seconds on fast startup', (
     tester,
   ) async {
     final initialization = Completer<void>();
@@ -20,7 +20,31 @@ void main() {
     expect(find.byType(HomeScreen), findsNothing);
 
     initialization.complete();
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1999));
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
+  testWidgets('keeps the splash visible while Firebase is still initializing', (
+    tester,
+  ) async {
+    final initialization = Completer<void>();
+    await tester.pumpWidget(
+      QuizArenaApp(initializeFirebase: () => initialization.future),
+    );
+
+    await tester.pump(const Duration(seconds: 3));
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
+
+    initialization.complete();
+    await tester.pump();
 
     expect(find.byType(HomeScreen), findsOneWidget);
   });
@@ -41,7 +65,7 @@ void main() {
     );
 
     firstAttempt.completeError(StateError('Test initialization failure'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
 
     expect(find.byType(FirebaseErrorScreen), findsOneWidget);
     expect(find.byType(HomeScreen), findsNothing);
@@ -54,7 +78,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     retry.complete();
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
 
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(FirebaseErrorScreen), findsNothing);
@@ -70,7 +94,7 @@ void main() {
         },
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
 
     await tester.tap(find.text('Play offline'));
     await tester.pumpAndSettle();

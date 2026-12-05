@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'firebase_options.dart';
 import 'screens/firebase_error_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/user_account/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,11 +36,19 @@ class QuizArenaApp extends StatefulWidget {
 }
 
 class _QuizArenaAppState extends State<QuizArenaApp> {
-  late Future<void> _initialization = Future.sync(widget.initializeFirebase);
+  late Future<void> _initialization = _startInitialization();
+
+  Future<void> _startInitialization() async {
+    final initialization = Future<void>.sync(widget.initializeFirebase);
+    final splashDuration = WidgetsBinding.instance.endOfFrame.then(
+      (_) => Future<void>.delayed(const Duration(seconds: 2)),
+    );
+    await Future.wait([initialization, splashDuration]);
+  }
 
   void _retryInitialization() {
     setState(() {
-      _initialization = Future.sync(widget.initializeFirebase);
+      _initialization = _startInitialization();
     });
   }
 
@@ -61,13 +70,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
         future: _initialization,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Scaffold(
-              body: Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: 'Starting Quiz Arena',
-                ),
-              ),
-            );
+            return const SplashScreen();
           }
           if (snapshot.hasError) {
             return FirebaseErrorScreen(onRetry: _retryInitialization);
