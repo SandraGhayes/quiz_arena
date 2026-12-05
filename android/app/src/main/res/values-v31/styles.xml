@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="SystemLaunchTheme" parent="BaseLaunchTheme">
+        <item name="android:windowBackground">@color/launch_lavender</item>
+        <item name="android:windowSplashScreenBackground">@color/launch_lavender</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_brain</item>
+    </style>
+    <style name="LaunchTheme" parent="SystemLaunchTheme" />
+</resources>

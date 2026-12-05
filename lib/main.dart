@@ -1,20 +1,56 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'firebase_options.dart';
+import 'screens/firebase_error_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/user_account/splash_screen.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await Firebase.initializeApp();
-  } catch (e) {
-    debugPrint('Firebase is not set up yet: $e');
-  }
   runApp(const QuizArenaApp());
 }
 
-class QuizArenaApp extends StatelessWidget {
-  const QuizArenaApp({super.key});
+Future<void> _initializeFirebase() async {
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (error, stackTrace) {
+    debugPrint('Firebase initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+    rethrow;
+  }
+}
+
+class QuizArenaApp extends StatefulWidget {
+  const QuizArenaApp({
+    super.key,
+    this.initializeFirebase = _initializeFirebase,
+  });
+
+  final Future<void> Function() initializeFirebase;
+
+  @override
+  State<QuizArenaApp> createState() => _QuizArenaAppState();
+}
+
+class _QuizArenaAppState extends State<QuizArenaApp> {
+  late Future<void> _initialization = _startInitialization();
+
+  Future<void> _startInitialization() async {
+    final initialization = Future<void>.sync(widget.initializeFirebase);
+    final splashDuration = WidgetsBinding.instance.endOfFrame.then(
+      (_) => Future<void>.delayed(const Duration(seconds: 2)),
+    );
+    await Future.wait([initialization, splashDuration]);
+  }
+
+  void _retryInitialization() {
+    setState(() {
+      _initialization = _startInitialization();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +66,18 @@ class QuizArenaApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: const HomeScreen(),
+      home: FutureBuilder<void>(
+        future: _initialization,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const SplashScreen();
+          }
+          if (snapshot.hasError) {
+            return FirebaseErrorScreen(onRetry: _retryInitialization);
+          }
+          return const HomeScreen();
+        },
+      ),
     );
   }
 }
