@@ -56,7 +56,6 @@ class DefaultFirebaseOptions {
     projectId: 'quiz-arena-b8d48',
     storageBucket: 'quiz-arena-b8d48.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDX6B8Xhe284x9Nyzq7OpybD8TsuIoLAm8',
     appId: '1:67501471970:ios:498de6bb2b0a79204c46bb',
@@ -65,7 +64,6 @@ class DefaultFirebaseOptions {
     storageBucket: 'quiz-arena-b8d48.firebasestorage.app',
     iosBundleId: 'com.quizarena.quizArena',
   );
-
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyDX6B8Xhe284x9Nyzq7OpybD8TsuIoLAm8',
     appId: '1:67501471970:ios:498de6bb2b0a79204c46bb',
