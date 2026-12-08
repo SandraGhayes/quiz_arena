@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/main.dart';
 import 'package:quiz_arena/screens/firebase_error_screen.dart';
-import 'package:quiz_arena/screens/home_screen.dart';
 import 'package:quiz_arena/screens/pass_and_play/pass_and_play_setup_screen.dart';
+import 'package:quiz_arena/screens/user_account/login_screen.dart';
 
 void main() {
   testWidgets('keeps the splash visible for two seconds on fast startup', (
@@ -17,17 +17,18 @@ void main() {
     );
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byType(HomeScreen), findsNothing);
+    expect(find.byType(LoginScreen), findsNothing);
 
     initialization.complete();
     await tester.pump(const Duration(milliseconds: 1999));
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byType(HomeScreen), findsNothing);
+    expect(find.byType(LoginScreen), findsNothing);
 
     await tester.pump(const Duration(milliseconds: 1));
+    await tester.pumpAndSettle();
 
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
   });
 
   testWidgets('keeps the splash visible while Firebase is still initializing', (
@@ -41,12 +42,12 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byType(HomeScreen), findsNothing);
+    expect(find.byType(LoginScreen), findsNothing);
 
     initialization.complete();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
   });
 
   testWidgets('shows the startup error and retries Firebase initialization', (
@@ -68,7 +69,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
 
     expect(find.byType(FirebaseErrorScreen), findsOneWidget);
-    expect(find.byType(HomeScreen), findsNothing);
+    expect(find.byType(LoginScreen), findsNothing);
     expect(find.textContaining('Test initialization failure'), findsNothing);
 
     await tester.tap(find.text('Try again'));
@@ -79,8 +80,9 @@ void main() {
 
     retry.complete();
     await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
 
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(FirebaseErrorScreen), findsNothing);
   });
 
@@ -105,5 +107,37 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(FirebaseErrorScreen), findsOneWidget);
+  });
+  testWidgets('opens both account screens and returns to login', (
+    tester,
+  ) async {
+    await tester.pumpWidget(QuizArenaApp(initializeFirebase: () async {}));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    final login = find.byType(LoginScreen);
+    expect(Navigator.of(tester.element(login)).canPop(), isFalse);
+    expect(find.text('Continue as Guest'), findsOneWidget);
+
+    for (final (button, title, action) in [
+      ('Create Account', 'Sign Up', 'Create Account'),
+      ('Forgot Password?', 'Forgot Password', 'Reset Password'),
+    ]) {
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(action), findsOneWidget);
+      expect(find.byTooltip('Back'), findsOneWidget);
+
+      await tester.tap(find.text('Back to Login'));
+      await tester.pumpAndSettle();
+      expect(login, findsOneWidget);
+
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(login, findsOneWidget);
+    }
   });
 }
