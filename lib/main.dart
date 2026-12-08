@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'firebase_options.dart';
 import 'screens/firebase_error_screen.dart';
-import 'screens/home_screen.dart';
+import 'screens/user_account/login_screen.dart';
 import 'screens/user_account/splash_screen.dart';
 
 void main() {
@@ -36,6 +36,7 @@ class QuizArenaApp extends StatefulWidget {
 }
 
 class _QuizArenaAppState extends State<QuizArenaApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
   late Future<void> _initialization = _startInitialization();
 
   Future<void> _startInitialization() async {
@@ -44,6 +45,11 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
       (_) => Future<void>.delayed(const Duration(seconds: 2)),
     );
     await Future.wait([initialization, splashDuration]);
+    if (!mounted) return;
+
+    _navigatorKey.currentState!.pushReplacement<void, void>(
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+    );
   }
 
   void _retryInitialization() {
@@ -55,6 +61,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'Quiz Arena',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -75,7 +82,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
           if (snapshot.hasError) {
             return FirebaseErrorScreen(onRetry: _retryInitialization);
           }
-          return const HomeScreen();
+          return const SplashScreen();
         },
       ),
     );
