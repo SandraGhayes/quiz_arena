@@ -23,12 +23,12 @@ String? validateEmail(String? value) {
   return null;
 }
 
-String? validatePassword(String? value) {
+String? validatePassword(String? value, {bool checkLength = true}) {
   final password = value ?? '';
   if (password.isEmpty) {
     return 'Please enter a password.';
   }
-  if (password.length < 6) {
+  if (checkLength && password.length < 6) {
     return 'Password must be at least 6 characters.';
   }
   return null;

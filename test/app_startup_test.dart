@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:quiz_arena/main.dart';
+import 'package:quiz_arena/providers/auth_provider.dart';
 import 'package:quiz_arena/screens/firebase_error_screen.dart';
 import 'package:quiz_arena/screens/home_screen.dart';
 import 'package:quiz_arena/screens/pass_and_play/pass_and_play_setup_screen.dart';
@@ -184,11 +186,41 @@ void main() {
   });
 
   testWidgets('opens and closes the profile screens from Home', (tester) async {
-    await tester.pumpWidget(QuizArenaApp(initializeFirebase: () async {}));
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    final auth = _TestAuthViewModel();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthViewModel>(
+        create: (context) => auth,
+        child: const MaterialApp(home: LoginScreen()),
+      ),
+    );
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Login'));
+    final login = find.widgetWithText(FilledButton, 'Login');
+    await tester.tap(login);
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter an email address.'), findsOneWidget);
+    expect(find.text('Please enter a password.'), findsOneWidget);
+    expect(auth.isLoading, isFalse);
+
+    final loginFields = find.byType(TextFormField);
+    await tester.enterText(loginFields.first, 'player@example.com');
+    await tester.enterText(loginFields.last, 'short');
+    await tester.tap(login);
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    expect(find.byType(HomeScreen), findsNothing);
+
+    auth.loginResult.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.text('Incorrect email or password.'), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
+
+    auth.loginResult = Completer<bool>();
+    await tester.tap(login);
+    auth.loginResult.complete(true);
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
@@ -229,4 +261,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
   });
+}
+
+class _TestAuthViewModel extends AuthViewModel {
+  Completer<bool> loginResult = Completer<bool>();
+
+  @override
+  Future<bool> login({required String email, required String password}) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    final success = await loginResult.future;
+    if (!success) errorMessage = 'Incorrect email or password.';
+    isLoading = false;
+    notifyListeners();
+    return success;
+  }
 }
