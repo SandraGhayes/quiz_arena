@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
+import 'providers/auth_provider.dart';
 import 'screens/firebase_error_screen.dart';
 import 'screens/user_account/login_screen.dart';
 import 'screens/user_account/splash_screen.dart';
@@ -82,30 +83,33 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: _navigatorKey,
-      title: 'Quiz Arena',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-          brightness: Brightness.dark,
+    return ChangeNotifierProvider(
+      create: (context) => AuthViewModel(),
+      child: MaterialApp(
+        navigatorKey: _navigatorKey,
+        title: 'Quiz Arena',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
         ),
-      ),
-      home: FutureBuilder<void>(
-        future: _initialization,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
+        darkTheme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.deepPurple,
+            brightness: Brightness.dark,
+          ),
+        ),
+        home: FutureBuilder<void>(
+          future: _initialization,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const SplashScreen();
+            }
+            if (snapshot.hasError) {
+              return FirebaseErrorScreen(onRetry: _retryInitialization);
+            }
             return const SplashScreen();
-          }
-          if (snapshot.hasError) {
-            return FirebaseErrorScreen(onRetry: _retryInitialization);
-          }
-          return const SplashScreen();
-        },
+          },
+        ),
       ),
     );
   }

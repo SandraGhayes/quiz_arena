@@ -1,0 +1,45 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
+
+String? validateNickname(String? value) {
+  final nickname = (value ?? '').trim();
+  if (nickname.isEmpty) {
+    return 'Please enter a nickname.';
+  }
+  final length = nickname.characters.length;
+  if (length < 3 || length > 15) {
+    return 'Nickname must be between 3 and 15 characters.';
+  }
+  return null;
+}
+
+String? validateEmail(String? value) {
+  final email = (value ?? '').trim();
+  if (email.isEmpty) {
+    return 'Please enter an email address.';
+  }
+  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+    return 'Please enter a valid email address.';
+  }
+  return null;
+}
+
+String? validatePassword(String? value) {
+  final password = value ?? '';
+  if (password.isEmpty) {
+    return 'Please enter a password.';
+  }
+  if (password.length < 6) {
+    return 'Password must be at least 6 characters.';
+  }
+  return null;
+}
+
+String? validateConfirmPassword(String? value, String password) {
+  if (value == null || value.isEmpty) {
+    return 'Please confirm your password.';
+  }
+  if (value != password) {
+    return 'Passwords do not match.';
+  }
+  return null;
+}

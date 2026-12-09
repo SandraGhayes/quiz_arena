@@ -154,7 +154,9 @@ void main() {
   });
 
   testWidgets('toggles each password field independently', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+    await tester.pumpWidget(QuizArenaApp(initializeFirebase: () async {}));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
 
     final fields = find.byType(EditableText);
     expect(tester.widget<EditableText>(fields.at(1)).obscureText, isTrue);
