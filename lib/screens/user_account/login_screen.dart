@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../utils/validators.dart';
-import '../home_screen.dart';
 import 'forget_password.dart';
 import 'sign_up.dart';
 
@@ -40,13 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
 
-    if (success) {
-      _passwordController.clear();
-      Navigator.push<void>(
-        context,
-        MaterialPageRoute(builder: (context) => const HomeScreen()),
-      );
-    } else if (auth.errorMessage != null) {
+    if (!success && auth.errorMessage != null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(auth.errorMessage!)));
     }

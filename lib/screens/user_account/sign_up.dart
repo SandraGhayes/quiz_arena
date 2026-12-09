@@ -42,10 +42,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
 
-    final message = success
-        ? 'Account created successfully.'
-        : auth.errorMessage;
-    if (message != null) {
+    final message = auth.errorMessage;
+    if (!success && message != null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }

@@ -1,10 +1,36 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/auth_service.dart';
 
 class AuthViewModel extends ChangeNotifier {
-  late final AuthRepository _authRepository = AuthRepository();
+  AuthViewModel({
+    Stream<User?>? authStateChanges,
+    AuthRepository? authRepository,
+  }) : _authRepository = authRepository ?? AuthRepository() {
+    _authSubscription = (authStateChanges ?? _authRepository.authStateChanges())
+        .listen(
+          (user) {
+            currentUser = user;
+            isInitializing = false;
+            hasSessionError = false;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            isInitializing = false;
+            hasSessionError = true;
+            notifyListeners();
+          },
+        );
+  }
+
+  final AuthRepository _authRepository;
+  late final StreamSubscription<User?> _authSubscription;
+  User? currentUser;
+  bool isInitializing = true;
+  bool hasSessionError = false;
   bool isLoading = false;
   String? errorMessage;
   bool _disposed = false;
@@ -73,9 +99,29 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  Future<bool> logout() async {
+    if (isLoading) return false;
+
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _authRepository.logout();
+      return true;
+    } catch (_) {
+      errorMessage = 'Could not log out. Please try again.';
+      return false;
+    } finally {
+      isLoading = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_authSubscription.cancel());
     super.dispose();
   }
 }
