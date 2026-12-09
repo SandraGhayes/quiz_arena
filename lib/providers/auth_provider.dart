@@ -42,6 +42,37 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  Future<bool> login({required String email, required String password}) async {
+    if (isLoading) return false;
+
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _authRepository.login(email: email, password: password);
+      return true;
+    } on FirebaseAuthException catch (error) {
+      errorMessage = switch (error.code) {
+        'invalid-credential' ||
+        'wrong-password' ||
+        'user-not-found' => 'Incorrect email or password.',
+        'invalid-email' => 'Please enter a valid email address.',
+        'user-disabled' => 'This account has been disabled.',
+        'network-request-failed' => 'Please check your internet connection.',
+        'too-many-requests' => 'Too many attempts. Please try again later.',
+        _ => 'Something went wrong. Please try again.',
+      };
+      return false;
+    } catch (_) {
+      errorMessage = 'Something went wrong. Please try again.';
+      return false;
+    } finally {
+      isLoading = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
