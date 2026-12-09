@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'screens/firebase_error_screen.dart';
+import 'screens/home_screen.dart';
 import 'screens/user_account/login_screen.dart';
 import 'screens/user_account/splash_screen.dart';
 import 'services/database_key.dart';
@@ -50,16 +51,17 @@ class QuizArenaApp extends StatefulWidget {
   const QuizArenaApp({
     super.key,
     this.initializeFirebase = _initializeFirebase,
+    this.createAuthViewModel = AuthViewModel.new,
   });
 
   final Future<void> Function() initializeFirebase;
+  final AuthViewModel Function() createAuthViewModel;
 
   @override
   State<QuizArenaApp> createState() => _QuizArenaAppState();
 }
 
 class _QuizArenaAppState extends State<QuizArenaApp> {
-  final _navigatorKey = GlobalKey<NavigatorState>();
   late Future<void> _initialization = _startInitialization();
 
   Future<void> _startInitialization() async {
@@ -68,11 +70,6 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
       (_) => Future<void>.delayed(const Duration(seconds: 2)),
     );
     await Future.wait([initialization, splashDuration]);
-    if (!mounted) return;
-
-    _navigatorKey.currentState!.pushReplacement<void, void>(
-      MaterialPageRoute(builder: (context) => const LoginScreen()),
-    );
   }
 
   void _retryInitialization() {
@@ -83,34 +80,53 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (context) => AuthViewModel(),
-      child: MaterialApp(
-        navigatorKey: _navigatorKey,
-        title: 'Quiz Arena',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        ),
-        darkTheme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.deepPurple,
-            brightness: Brightness.dark,
+    return FutureBuilder<void>(
+      future: _initialization,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return _buildApp(const SplashScreen());
+        }
+        if (snapshot.hasError) {
+          return _buildApp(FirebaseErrorScreen(onRetry: _retryInitialization));
+        }
+
+        return ChangeNotifierProvider(
+          create: (context) => widget.createAuthViewModel(),
+          child: Consumer<AuthViewModel>(
+            builder: (context, auth, child) {
+              if (auth.isInitializing) return _buildApp(const SplashScreen());
+              if (auth.hasSessionError) {
+                return _buildApp(
+                  FirebaseErrorScreen(onRetry: _retryInitialization),
+                );
+              }
+              return _buildApp(
+                auth.currentUser == null
+                    ? const LoginScreen()
+                    : const HomeScreen(),
+              );
+            },
           ),
-        ),
-        home: FutureBuilder<void>(
-          future: _initialization,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const SplashScreen();
-            }
-            if (snapshot.hasError) {
-              return FirebaseErrorScreen(onRetry: _retryInitialization);
-            }
-            return const SplashScreen();
-          },
+        );
+      },
+    );
+  }
+
+  Widget _buildApp(Widget screen) {
+    return MaterialApp(
+      key: ValueKey(screen.runtimeType),
+      title: 'Quiz Arena',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+      ),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.deepPurple,
+          brightness: Brightness.dark,
         ),
       ),
+      home: screen,
     );
   }
 }

@@ -1,14 +1,16 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:quiz_arena/main.dart';
 import 'package:quiz_arena/providers/auth_provider.dart';
 import 'package:quiz_arena/screens/firebase_error_screen.dart';
 import 'package:quiz_arena/screens/home_screen.dart';
 import 'package:quiz_arena/screens/pass_and_play/pass_and_play_setup_screen.dart';
 import 'package:quiz_arena/screens/user_account/login_screen.dart';
+import 'package:quiz_arena/screens/user_account/sign_up.dart';
+import 'package:quiz_arena/services/auth_service.dart';
 
 void main() {
   testWidgets('keeps the splash visible for two seconds on fast startup', (
@@ -16,7 +18,10 @@ void main() {
   ) async {
     final initialization = Completer<void>();
     await tester.pumpWidget(
-      QuizArenaApp(initializeFirebase: () => initialization.future),
+      QuizArenaApp(
+        initializeFirebase: () => initialization.future,
+        createAuthViewModel: _signedOutAuth,
+      ),
     );
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -39,7 +44,10 @@ void main() {
   ) async {
     final initialization = Completer<void>();
     await tester.pumpWidget(
-      QuizArenaApp(initializeFirebase: () => initialization.future),
+      QuizArenaApp(
+        initializeFirebase: () => initialization.future,
+        createAuthViewModel: _signedOutAuth,
+      ),
     );
 
     await tester.pump(const Duration(seconds: 3));
@@ -53,6 +61,93 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
   });
 
+  testWidgets('waits for a saved session and routes on auth changes', (
+    tester,
+  ) async {
+    var cancellations = 0;
+    final sessions = StreamController<User?>(onCancel: () => cancellations++);
+    addTearDown(sessions.close);
+    final repository = _TestLogoutRepository(sessions);
+    late AuthViewModel auth;
+    await tester.pumpWidget(
+      QuizArenaApp(
+        initializeFirebase: () async {},
+        createAuthViewModel: () => auth = AuthViewModel(
+          authStateChanges: sessions.stream,
+          authRepository: repository,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsNothing);
+
+    sessions.add(_TestUser());
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pumpAndSettle();
+
+    final logout = find.byType(OutlinedButton);
+    final confirmLogout = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(FilledButton, 'Logout'),
+    );
+    await tester.tap(logout);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repository.logoutCalls, 0);
+    expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
+
+    await tester.tap(logout);
+    await tester.pumpAndSettle();
+    await tester.tap(confirmLogout);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(logout).onPressed, isNull);
+    expect(await auth.logout(), isFalse);
+    expect(repository.logoutCalls, 1);
+
+    repository.logoutResult.completeError(StateError('Test logout failure'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not log out. Please try again.'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
+
+    repository.logoutResult = Completer<void>();
+    await tester.tap(logout);
+    await tester.pumpAndSettle();
+    await tester.tap(confirmLogout);
+    repository.logoutResult.complete();
+    await tester.pumpAndSettle();
+    final login = find.byType(LoginScreen);
+    expect(login, findsOneWidget);
+    expect(repository.logoutCalls, 2);
+    expect(Navigator.of(tester.element(login)).canPop(), isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(login, findsOneWidget);
+    expect(find.byType(HomeScreen, skipOffstage: false), findsNothing);
+    expect(find.widgetWithText(AppBar, 'Profile'), findsNothing);
+
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SignUpScreen), findsOneWidget);
+
+    sessions.add(_TestUser());
+    await tester.pumpAndSettle();
+    final home = find.byType(HomeScreen);
+    expect(home, findsOneWidget);
+    expect(find.byType(SignUpScreen), findsNothing);
+    expect(Navigator.of(tester.element(home)).canPop(), isFalse);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(cancellations, 1);
+  });
+
   testWidgets('shows the startup error and retries Firebase initialization', (
     tester,
   ) async {
@@ -61,6 +156,7 @@ void main() {
     var attempts = 0;
     await tester.pumpWidget(
       QuizArenaApp(
+        createAuthViewModel: _signedOutAuth,
         initializeFirebase: () {
           attempts++;
           return attempts == 1 ? firstAttempt.future : retry.future;
@@ -114,7 +210,12 @@ void main() {
   testWidgets('opens both account screens and returns to login', (
     tester,
   ) async {
-    await tester.pumpWidget(QuizArenaApp(initializeFirebase: () async {}));
+    await tester.pumpWidget(
+      QuizArenaApp(
+        initializeFirebase: () async {},
+        createAuthViewModel: _signedOutAuth,
+      ),
+    );
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
@@ -156,7 +257,12 @@ void main() {
   });
 
   testWidgets('toggles each password field independently', (tester) async {
-    await tester.pumpWidget(QuizArenaApp(initializeFirebase: () async {}));
+    await tester.pumpWidget(
+      QuizArenaApp(
+        initializeFirebase: () async {},
+        createAuthViewModel: _signedOutAuth,
+      ),
+    );
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
@@ -186,13 +292,18 @@ void main() {
   });
 
   testWidgets('opens and closes the profile screens from Home', (tester) async {
-    final auth = _TestAuthViewModel();
+    final sessions = StreamController<User?>();
+    addTearDown(sessions.close);
+    late _TestAuthViewModel auth;
     await tester.pumpWidget(
-      ChangeNotifierProvider<AuthViewModel>(
-        create: (context) => auth,
-        child: const MaterialApp(home: LoginScreen()),
+      QuizArenaApp(
+        initializeFirebase: () async {},
+        createAuthViewModel: () => auth = _TestAuthViewModel(sessions.stream),
       ),
     );
+    sessions.add(null);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
 
     final login = find.widgetWithText(FilledButton, 'Login');
     await tester.tap(login);
@@ -221,6 +332,9 @@ void main() {
     auth.loginResult = Completer<bool>();
     await tester.tap(login);
     auth.loginResult.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsNothing);
+    sessions.add(_TestUser());
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
@@ -263,7 +377,30 @@ void main() {
   });
 }
 
+AuthViewModel _signedOutAuth() =>
+    AuthViewModel(authStateChanges: Stream<User?>.value(null));
+
+class _TestUser extends Fake implements User {}
+
+class _TestLogoutRepository extends AuthRepository {
+  _TestLogoutRepository(this.sessions);
+
+  final StreamController<User?> sessions;
+  Completer<void> logoutResult = Completer<void>();
+  int logoutCalls = 0;
+
+  @override
+  Future<void> logout() async {
+    logoutCalls++;
+    await logoutResult.future;
+    sessions.add(null);
+  }
+}
+
 class _TestAuthViewModel extends AuthViewModel {
+  _TestAuthViewModel(Stream<User?> sessions)
+    : super(authStateChanges: sessions);
+
   Completer<bool> loginResult = Completer<bool>();
 
   @override
