@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/question.dart';
 import '../../services/challenge_service.dart';
 import '../../services/question_source.dart';
-import '../../services/sample_question_source.dart';
 import '../../services/user_service.dart';
 import 'challenge_details_screen.dart';
 
@@ -31,7 +31,6 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
   final TextEditingController _nicknameController = TextEditingController();
   final UserService _userService = UserService();
   final ChallengeService _challengeService = ChallengeService();
-  final QuestionSource _questionSource = SampleQuestionSource();
 
   String? _category;
   String? _difficulty;
@@ -47,6 +46,7 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
 
   Future<void> _send() async {
     String nickname = _nicknameController.text.trim();
+    QuestionSource questionSource = context.read<QuestionSource>();
     if (nickname.isEmpty) {
       setState(() => _error = "Enter your friend's nickname.");
       return;
@@ -69,7 +69,7 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
       } else if (friend.uid == me.uid) {
         error = "You can't challenge yourself.";
       } else {
-        List<Question> questions = await _questionSource.getQuestions(
+        List<Question> questions = await questionSource.getQuestions(
           amount: _questionCount,
           category: _category,
           difficulty: _difficulty,

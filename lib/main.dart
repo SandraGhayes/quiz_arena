@@ -11,6 +11,8 @@ import 'screens/user_account/splash_screen.dart';
 import 'services/database_key.dart';
 import 'services/database_lifecycle.dart';
 import 'services/local_database.dart';
+import 'services/question_source.dart';
+import 'services/sample_question_source.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,8 +30,11 @@ void main() {
   );
 
   runApp(
-    Provider<LocalDatabase>.value(
-      value: localDatabase,
+    MultiProvider(
+      providers: [
+        Provider<LocalDatabase>.value(value: localDatabase),
+        Provider<QuestionSource>.value(value: SampleQuestionSource()),
+      ],
       child: const QuizArenaApp(),
     ),
   );
