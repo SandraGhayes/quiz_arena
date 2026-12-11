@@ -1,0 +1,197 @@
+import 'package:flutter/foundation.dart';
+
+import '../models/player.dart';
+import '../models/question.dart';
+import '../services/api/api_exceptions.dart';
+import '../services/cached_question_source.dart';
+import '../services/question_source.dart';
+import '../services/question_timer.dart';
+import '../services/score_calculator.dart';
+
+enum SoloPhase { setup, loading, playing, finished, error }
+
+/// One player answering timed questions alone. Same rules as
+/// PassAndPlayGame: 20 seconds per question, points from ScoreCalculator,
+/// and a short pause showing the right answer before the next question.
+class SoloGame extends ChangeNotifier {
+  static const int timeLimitSeconds = 20;
+  static const Duration feedbackTime = Duration(milliseconds: 900);
+
+  final QuestionSource questionSource;
+  final ScoreCalculator scoreCalculator;
+  final String? category;
+  final String? difficulty;
+  final int questionCount;
+  final QuestionTimer timer = QuestionTimer(timeLimitSeconds);
+  final Player player = Player('You');
+
+  List<Question> questions = [];
+  SoloPhase phase = SoloPhase.setup;
+  int currentQuestionIndex = 0;
+  bool answered = false;
+  String? selectedAnswer;
+  String? errorMessage;
+  bool _disposed = false;
+
+  // Goes up on every restart, so a feedback delay from the old game
+  // can't move the new game forward.
+  int _round = 0;
+
+  SoloGame({
+    required this.questionSource,
+    required this.questionCount,
+    this.category,
+    this.difficulty,
+    ScoreCalculator? scoreCalculator,
+  }) : scoreCalculator = scoreCalculator ?? ScoreCalculator();
+
+  Question get currentQuestion => questions[currentQuestionIndex];
+
+  int get timeLimitMs => timeLimitSeconds * 1000;
+
+  int get secondsLeft => timer.secondsLeft;
+
+  bool get isLastQuestion => currentQuestionIndex == questions.length - 1;
+
+  Future<void> start() async {
+    if (phase != SoloPhase.setup) {
+      return;
+    }
+    await _load();
+  }
+
+  Future<void> _load() async {
+    phase = SoloPhase.loading;
+    _update();
+    try {
+      List<Question> loaded = await questionSource.getQuestions(
+        amount: questionCount,
+        category: category,
+        difficulty: difficulty,
+      );
+      if (_disposed) {
+        return;
+      }
+      if (loaded.isEmpty) {
+        errorMessage = 'No questions were found.';
+        phase = SoloPhase.error;
+      } else {
+        questions = loaded;
+        phase = SoloPhase.playing;
+        _startQuestion();
+      }
+    } on ApiException catch (e) {
+      _fail(e.message);
+    } on OfflineQuestionsException catch (e) {
+      _fail(e.message);
+    } catch (e) {
+      _fail('Could not load questions. Please try again.');
+    }
+    _update();
+  }
+
+  void _fail(String message) {
+    errorMessage = message;
+    phase = SoloPhase.error;
+  }
+
+  void _startQuestion() {
+    answered = false;
+    selectedAnswer = null;
+    timer.start(onTick: _update, onTimeUp: () => chooseAnswer(null));
+  }
+
+  /// [answer] is null when the time ran out.
+  void chooseAnswer(String? answer) {
+    if (phase != SoloPhase.playing || answered) {
+      return;
+    }
+    int usedMs = timer.stop();
+    if (answer == null) {
+      usedMs = timeLimitMs;
+    }
+    answered = true;
+    selectedAnswer = answer;
+    _recordAnswer(answer, usedMs);
+    _update();
+    _nextAfterFeedback();
+  }
+
+  void _nextAfterFeedback() {
+    int round = _round;
+    Future.delayed(feedbackTime, () {
+      if (round == _round) {
+        _goToNextQuestion();
+      }
+    });
+  }
+
+  void _goToNextQuestion() {
+    if (_disposed || phase != SoloPhase.playing) {
+      return;
+    }
+    if (!isLastQuestion) {
+      currentQuestionIndex++;
+      _startQuestion();
+    } else {
+      phase = SoloPhase.finished;
+    }
+    _update();
+  }
+
+  void _recordAnswer(String? answer, int timeUsedMs) {
+    bool isCorrect = currentQuestion.isCorrect(answer);
+    int usedMs = timeUsedMs.clamp(0, timeLimitMs);
+
+    if (isCorrect) {
+      player.streak++;
+      if (player.streak > player.bestStreak) {
+        player.bestStreak = player.streak;
+      }
+    } else {
+      player.streak = 0;
+    }
+
+    int points = scoreCalculator.calculatePoints(
+      isCorrect: isCorrect,
+      timeUsedMs: usedMs,
+      timeLimitMs: timeLimitMs,
+      streak: player.streak,
+    );
+
+    player.addAnswer(
+      PlayerAnswer(
+        answer: answer,
+        isCorrect: isCorrect,
+        points: points,
+        timeMs: usedMs,
+      ),
+    );
+  }
+
+  /// Plays again with the same category, difficulty and question count.
+  Future<void> restart() async {
+    _round++;
+    timer.stop();
+    answered = false;
+    selectedAnswer = null;
+    player.reset();
+    questions = [];
+    currentQuestionIndex = 0;
+    errorMessage = null;
+    await _load();
+  }
+
+  void _update() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    timer.stop();
+    super.dispose();
+  }
+}
