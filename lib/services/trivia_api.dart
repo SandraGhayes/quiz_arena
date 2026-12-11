@@ -1,0 +1,48 @@
+import 'package:dio/dio.dart';
+
+import '../models/question.dart';
+import '../models/trivia_category.dart';
+
+/// API service for Open Trivia DB: builds the requests and turns the JSON
+/// into models. Screens never use this directly; they go through a provider.
+///
+/// The Dio client is passed in, so the base URL, timeouts and interceptors
+/// are set up in one place and tests can pass a fake one.
+class TriviaApi {
+  final Dio _dio;
+
+  TriviaApi(this._dio);
+
+  /// GET /api_category.php
+  Future<List<TriviaCategory>> getCategories() async {
+    final response = await _dio.get('/api_category.php');
+    final List<dynamic> data = response.data['trivia_categories'];
+    return data
+        .map((json) => TriviaCategory.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// GET /api.php
+  /// category and difficulty are only sent when given, so the API mixes
+  /// all categories or difficulties otherwise.
+  Future<List<Question>> getQuestions({
+    required int amount,
+    int? categoryId,
+    String? difficulty,
+  }) async {
+    final response = await _dio.get(
+      '/api.php',
+      queryParameters: {
+        'amount': amount,
+        'type': 'multiple',
+        'encode': 'url3986', // see Question.fromApiJson
+        'category': ?categoryId, // left out when null
+        'difficulty': ?difficulty,
+      },
+    );
+    final List<dynamic> data = response.data['results'];
+    return data
+        .map((json) => Question.fromApiJson(json as Map<String, dynamic>))
+        .toList();
+  }
+}

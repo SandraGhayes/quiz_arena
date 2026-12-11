@@ -7,10 +7,7 @@ class TriviaCategory {
   const TriviaCategory({required this.id, required this.name});
 
   factory TriviaCategory.fromJson(Map<String, dynamic> json) {
-    return TriviaCategory(
-      id: json['id'] as int,
-      name: json['name'] as String,
-    );
+    return TriviaCategory(id: json['id'] as int, name: json['name'] as String);
   }
 
   // Same shape as the JSON, so it can also be saved as a database row.
