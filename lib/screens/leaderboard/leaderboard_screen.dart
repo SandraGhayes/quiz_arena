@@ -1,14 +1,30 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../services/leaderboard_service.dart';
+import '../../models/leaderboard.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/leaderboard_provider.dart';
 
 class LeaderboardScreen extends StatelessWidget {
   const LeaderboardScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    String uid = FirebaseAuth.instance.currentUser!.uid;
+    String uid = context.read<AuthViewModel>().currentUser!.uid;
+
+    return ChangeNotifierProvider(
+      create: (context) => LeaderboardProvider(uid),
+      child: const _LeaderboardView(),
+    );
+  }
+}
+
+class _LeaderboardView extends StatelessWidget {
+  const _LeaderboardView();
+
+  @override
+  Widget build(BuildContext context) {
+    LeaderboardProvider provider = context.watch<LeaderboardProvider>();
 
     return DefaultTabController(
       length: 2,
@@ -22,100 +38,90 @@ class LeaderboardScreen extends StatelessWidget {
             ],
           ),
         ),
-        body: TabBarView(
+        body: _buildBody(provider),
+      ),
+    );
+  }
+
+  Widget _buildBody(LeaderboardProvider provider) {
+    if (provider.hasError) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _LeaderboardList(uid: uid, weekly: false),
-            _LeaderboardList(uid: uid, weekly: true),
+            const Text('Could not load the leaderboard.'),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: provider.load,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (provider.global == null || provider.weekly == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return TabBarView(
+      children: [
+        _LeaderboardTab(
+          leaderboard: provider.global!,
+          uid: provider.uid,
+          subtitle: 'Total points',
+          noRankText: 'No points yet',
+          onRefresh: provider.load,
+        ),
+        _LeaderboardTab(
+          leaderboard: provider.weekly!,
+          uid: provider.uid,
+          subtitle: 'Week ${provider.weekKey}',
+          noRankText: 'No points yet this week',
+          onRefresh: provider.load,
+        ),
+      ],
+    );
+  }
+}
+
+class _LeaderboardTab extends StatelessWidget {
+  final Leaderboard leaderboard;
+  final String uid;
+  final String subtitle;
+  final String noRankText;
+  final Future<void> Function() onRefresh;
+
+  const _LeaderboardTab({
+    required this.leaderboard,
+    required this.uid,
+    required this.subtitle,
+    required this.noRankText,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: Column(
+          children: [
+            _buildMyRank(context),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: onRefresh,
+                child: _buildList(),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
-}
 
-class _LeaderboardList extends StatefulWidget {
-  final String uid;
-  final bool weekly;
-
-  const _LeaderboardList({required this.uid, required this.weekly});
-
-  @override
-  State<_LeaderboardList> createState() => _LeaderboardListState();
-}
-
-class _LeaderboardListState extends State<_LeaderboardList> {
-  final LeaderboardService _service = LeaderboardService();
-  late Future<Leaderboard> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = _load();
-  }
-
-  Future<Leaderboard> _load() {
-    if (widget.weekly) {
-      return _service.getWeekly(widget.uid);
-    }
-    return _service.getGlobal(widget.uid);
-  }
-
-  Future<void> _refresh() async {
-    setState(() {
-      _future = _load();
-    });
-    await _future;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Leaderboard>(
-      future: _future,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Could not load the leaderboard.'),
-                const SizedBox(height: 8),
-                TextButton(onPressed: _refresh, child: const Text('Try again')),
-              ],
-            ),
-          );
-        }
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        Leaderboard leaderboard = snapshot.data!;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Column(
-              children: [
-                _buildMyRank(leaderboard),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: _buildList(leaderboard),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildMyRank(Leaderboard leaderboard) {
+  Widget _buildMyRank(BuildContext context) {
     String rankText = leaderboard.myRank == null
-        ? 'No points yet this week'
+        ? noRankText
         : 'Your rank: #${leaderboard.myRank}';
-    String subtitle = widget.weekly
-        ? 'Week ${LeaderboardService.currentWeekKey()}'
-        : 'Total points';
 
     return Card(
       margin: const EdgeInsets.all(16),
@@ -132,7 +138,7 @@ class _LeaderboardListState extends State<_LeaderboardList> {
     );
   }
 
-  Widget _buildList(Leaderboard leaderboard) {
+  Widget _buildList() {
     List<LeaderboardEntry> entries = leaderboard.entries;
     if (entries.isEmpty) {
       return ListView(
@@ -159,7 +165,7 @@ class _LeaderboardListState extends State<_LeaderboardList> {
       itemCount: entries.length,
       itemBuilder: (context, index) {
         LeaderboardEntry entry = entries[index];
-        bool isMe = entry.uid == widget.uid;
+        bool isMe = entry.uid == uid;
         return Card(
           child: ListTile(
             leading: CircleAvatar(child: Text('${ranks[index]}')),

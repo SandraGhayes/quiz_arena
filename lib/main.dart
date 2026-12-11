@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/challenges_provider.dart';
 import 'screens/firebase_error_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/user_account/login_screen.dart';
@@ -11,6 +12,8 @@ import 'screens/user_account/splash_screen.dart';
 import 'services/database_key.dart';
 import 'services/database_lifecycle.dart';
 import 'services/local_database.dart';
+import 'services/question_source.dart';
+import 'services/sample_question_source.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,8 +31,11 @@ void main() {
   );
 
   runApp(
-    Provider<LocalDatabase>.value(
-      value: localDatabase,
+    MultiProvider(
+      providers: [
+        Provider<LocalDatabase>.value(value: localDatabase),
+        Provider<QuestionSource>.value(value: SampleQuestionSource()),
+      ],
       child: const QuizArenaApp(),
     ),
   );
@@ -100,10 +106,14 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
                   FirebaseErrorScreen(onRetry: _retryInitialization),
                 );
               }
-              return _buildApp(
-                auth.currentUser == null
-                    ? const LoginScreen()
-                    : const HomeScreen(),
+              final user = auth.currentUser;
+              if (user == null) return _buildApp(const LoginScreen());
+              return ChangeNotifierProvider(
+                create: (context) => ChallengesProvider(
+                  uid: user.uid,
+                  questionSource: context.read<QuestionSource>(),
+                ),
+                child: _buildApp(const HomeScreen()),
               );
             },
           ),
