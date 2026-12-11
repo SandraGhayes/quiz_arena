@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/challenge.dart';
 import '../models/question.dart';
+import 'leaderboard_service.dart';
 import 'score_calculator.dart';
 import 'user_service.dart';
 
@@ -181,12 +182,19 @@ class ChallengeService {
         transaction.update(_resultRef(challengeId, opponentUid), {
           'outcome': opponentOutcome,
         });
-        transaction.update(_db.collection('users').doc(uid), {
-          'totalPoints': FieldValue.increment(points),
-        });
-        transaction.update(_db.collection('users').doc(opponentUid), {
-          'totalPoints': FieldValue.increment(opponentScore.points),
-        });
+        LeaderboardService leaderboard = LeaderboardService();
+        leaderboard.addPoints(
+          transaction,
+          uid,
+          challenge.nicknameOf(uid),
+          points,
+        );
+        leaderboard.addPoints(
+          transaction,
+          opponentUid,
+          challenge.nicknameOf(opponentUid),
+          opponentScore.points,
+        );
       }
 
       transaction.set(_resultRef(challengeId, uid), myResult);
