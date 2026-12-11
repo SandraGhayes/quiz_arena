@@ -1,39 +1,32 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/game_result.dart';
 import '../../models/player_stats.dart';
-import '../../services/result_service.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/history_provider.dart';
 
-class HistoryScreen extends StatefulWidget {
+class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
 
   @override
-  State<HistoryScreen> createState() => _HistoryScreenState();
+  Widget build(BuildContext context) {
+    String uid = context.read<AuthViewModel>().currentUser!.uid;
+
+    return ChangeNotifierProvider(
+      create: (context) => HistoryProvider(uid),
+      child: const _HistoryView(),
+    );
+  }
 }
 
-class _HistoryScreenState extends State<HistoryScreen> {
-  late Future<List<GameResult>> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = _load();
-  }
-
-  Future<List<GameResult>> _load() {
-    String uid = FirebaseAuth.instance.currentUser!.uid;
-    return ResultService().getMyResults(uid);
-  }
-
-  void _retry() {
-    setState(() {
-      _future = _load();
-    });
-  }
+class _HistoryView extends StatelessWidget {
+  const _HistoryView();
 
   @override
   Widget build(BuildContext context) {
+    HistoryProvider provider = context.watch<HistoryProvider>();
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -46,38 +39,35 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ],
           ),
         ),
-        body: FutureBuilder<List<GameResult>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Could not load your games.'),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: _retry,
-                      child: const Text('Try again'),
-                    ),
-                  ],
-                ),
-              );
-            }
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            List<GameResult> results = snapshot.data!;
-            return TabBarView(
-              children: [
-                _HistoryList(results: results),
-                _StatsView(stats: PlayerStats(results)),
-              ],
-            );
-          },
-        ),
+        body: _buildBody(provider),
       ),
+    );
+  }
+
+  Widget _buildBody(HistoryProvider provider) {
+    if (provider.hasError) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Could not load your games.'),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: provider.load,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (provider.results == null || provider.stats == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return TabBarView(
+      children: [
+        _HistoryList(results: provider.results!),
+        _StatsView(stats: provider.stats!),
+      ],
     );
   }
 }
