@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'challenges/challenges_screen.dart';
+import 'leaderboard/leaderboard_screen.dart';
 import 'pass_and_play/pass_and_play_setup_screen.dart';
 import 'user_account/profile_screen.dart';
 
@@ -58,6 +59,18 @@ class HomeScreen extends StatelessWidget {
                 },
                 icon: const Icon(Icons.sports_kabaddi),
                 label: const Text('Friend Challenges'),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => const LeaderboardScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.leaderboard),
+                label: const Text('Leaderboards'),
               ),
             ],
           ),
