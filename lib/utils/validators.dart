@@ -9,6 +9,9 @@ String? validateNickname(String? value) {
   if (length < 3 || length > 15) {
     return 'Nickname must be between 3 and 15 characters.';
   }
+  if (!RegExp(r'^[A-Za-z0-9_]+$').hasMatch(nickname)) {
+    return 'Use only letters, numbers and _.';
+  }
   return null;
 }
 

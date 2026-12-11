@@ -36,6 +36,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     FocusScope.of(context).unfocus();
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     final success = await auth.register(
+      nickname: nicknameController.text.trim(),
       email: emailController.text.trim(),
       password: passwordController.text,
     );

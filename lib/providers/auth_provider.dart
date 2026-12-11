@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/auth_service.dart';
+import '../services/user_service.dart';
 
 class AuthViewModel extends ChangeNotifier {
   AuthViewModel({
@@ -36,6 +37,7 @@ class AuthViewModel extends ChangeNotifier {
   bool _disposed = false;
 
   Future<bool> register({
+    required String nickname,
     required String email,
     required String password,
   }) async {
@@ -46,7 +48,16 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _authRepository.register(email: email, password: password);
+      final userService = UserService();
+      if (await userService.isNicknameTaken(nickname)) {
+        errorMessage = 'This nickname is already taken.';
+        return false;
+      }
+      final credential = await _authRepository.register(
+        email: email,
+        password: password,
+      );
+      await userService.createUser(credential.user!.uid, nickname);
       return true;
     } on FirebaseAuthException catch (error) {
       errorMessage = switch (error.code) {
