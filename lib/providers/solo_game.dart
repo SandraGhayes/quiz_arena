@@ -4,13 +4,17 @@ import 'package:flutter/foundation.dart';
 
 import '../models/player.dart';
 import '../models/question.dart';
+import '../models/solo_game_summary.dart';
 import '../services/api/api_exceptions.dart';
 import '../services/cached_question_source.dart';
 import '../services/question_source.dart';
 import '../services/question_timer.dart';
 import '../services/score_calculator.dart';
+import '../services/solo_result_saver.dart';
 
 enum SoloPhase { setup, loading, playing, finished, error }
+
+enum SaveState { idle, saving, saved, failed }
 
 /// One player answering timed questions alone. Same rules as
 /// PassAndPlayGame: 20 seconds per question, points from ScoreCalculator,
@@ -24,6 +28,12 @@ class SoloGame extends ChangeNotifier {
   final String? category;
   final String? difficulty;
   final int questionCount;
+
+  /// Null for guests: their games are not saved.
+  final String? uid;
+  final SoloResultSaver? resultSaver;
+  SaveState saveState = SaveState.idle;
+  String? _gameId;
   final QuestionTimer timer = QuestionTimer(timeLimitSeconds);
   final Player player = Player('You');
   final Random _random;
@@ -51,6 +61,8 @@ class SoloGame extends ChangeNotifier {
     required this.questionSource,
     required this.questionCount,
     this.category,
+    this.uid,
+    this.resultSaver,
     this.difficulty,
     ScoreCalculator? scoreCalculator,
     Random? random,
@@ -187,6 +199,7 @@ class SoloGame extends ChangeNotifier {
       _startQuestion();
     } else {
       phase = SoloPhase.finished;
+      saveResult();
     }
     _update();
   }
@@ -221,6 +234,44 @@ class SoloGame extends ChangeNotifier {
     );
   }
 
+  bool get canSave => uid != null && resultSaver != null;
+
+  /// Saves the finished game once. Called automatically at the end; the
+  /// results screen can call it again after a failure. Errors are kept in
+  /// [saveState] and never stop the game.
+  Future<void> saveResult() async {
+    if (phase != SoloPhase.finished ||
+        !canSave ||
+        saveState == SaveState.saving ||
+        saveState == SaveState.saved) {
+      return;
+    }
+    int round = _round;
+    saveState = SaveState.saving;
+    _update();
+    try {
+      _gameId ??= resultSaver!.newGameId();
+      await resultSaver!.save(
+        SoloGameSummary(
+          gameId: _gameId!,
+          uid: uid!,
+          category: category,
+          difficulty: difficulty,
+          points: player.score,
+          correct: player.correctCount,
+          totalQuestions: questions.length,
+          timeMs: player.totalTimeMs,
+          bestStreak: player.bestStreak,
+        ),
+      );
+      if (round == _round) saveState = SaveState.saved;
+    } catch (e) {
+      debugPrint('Could not save the solo result: $e');
+      if (round == _round) saveState = SaveState.failed;
+    }
+    _update();
+  }
+
   /// Plays again with the same category, difficulty and question count.
   Future<void> restart() async {
     _round++;
@@ -228,6 +279,8 @@ class SoloGame extends ChangeNotifier {
     answered = false;
     selectedAnswer = null;
     player.reset();
+    saveState = SaveState.idle;
+    _gameId = null;
     fiftyFiftyUsed = false;
     skipUsed = false;
     hiddenAnswers.clear();
