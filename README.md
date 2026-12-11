@@ -35,6 +35,9 @@ Please follow these so our parts fit together. If you need to change one, tell t
 
 ### State management
 We use **Provider** (`ChangeNotifier` + `ChangeNotifierProvider`), not Bloc. Put state classes in `lib/providers/`.
+- **Screens never call services directly.** A screen calls a provider, and the provider calls the services. For example `ChallengesScreen → ChallengesProvider → ChallengeService`. Data classes a screen needs go in `lib/models/`.
+- **Game logic, including the question timer, lives in the provider**, not in widgets. `PassAndPlayGame` and `ChallengeGame` each own a `QuestionTimer` (`lib/services/question_timer.dart`) and keep `secondsLeft`, `answered` and `selectedAnswer`. `QuestionView` is a `StatelessWidget` that only shows those values and calls `chooseAnswer`. State in a provider survives layout rebuilds such as rotation.
+- **App-wide providers are created in `main.dart`:** `LocalDatabase`, `QuestionSource` and `AuthViewModel` for everyone, and `ChallengesProvider` once a user is logged in (it is removed on logout). Screen-only providers (`PassAndPlayGame`, `ChallengeGame`, `LeaderboardProvider`, `HistoryProvider`) are created when their screen opens.
 
 ### Folder structure
 ```
@@ -50,7 +53,8 @@ lib/
 ### Questions (shared by all game modes)
 - `lib/models/question.dart` is the shared `Question` model. Its fields match the Open Trivia DB response: `text`, `category`, `difficulty`, `correctAnswer`, `incorrectAnswers`. The answer buttons are shuffled once when a question is created.
 - `lib/services/question_source.dart` is the shared interface: `getQuestions(amount, category, difficulty)`. Any place that gets questions (the API with Dio, the offline SQLite cache, custom packs) should implement it. Game modes then work with all of them.
-- `SampleQuestionSource` returns 20 built-in questions and is only a placeholder. **Member 2:** add an `ApiQuestionSource` that implements `QuestionSource`, then swap it in inside `pass_and_play_setup_screen.dart`. **Member 4:** the offline cache can implement the same interface.
+- **The question source is chosen once, in `main.dart`:** `Provider<QuestionSource>.value(value: SampleQuestionSource())`. Every mode reads it with `context.read<QuestionSource>()` (or through its provider), so screens never create a source themselves.
+- `SampleQuestionSource` returns 20 built-in questions and is only a placeholder. **Member 2:** add an `ApiQuestionSource` that implements `QuestionSource`, then change only that line in `main.dart`. **Member 4:** to add the offline fallback, wrap it in the same place, for example `CachedQuestionSource(inner: ApiQuestionSource(), cache: ...)`. Pass-and-play and friend challenges then use it automatically.
 
 ### Scoring
 `lib/services/score_calculator.dart` is the one place where points are calculated:
@@ -114,9 +118,9 @@ Flow:
 2. It writes the player's score and `results/{challengeId}_{uid}`. The fixed id means a re-sync overwrites the same document instead of making a new one.
 3. If the opponent has already played **and** `status != "completed"`, it sets `winnerUid`, sets `status = "completed"`, fills in both results' `outcome`, and adds each player's points to the leaderboards (`LeaderboardService.addPoints`), all in that same transaction.
 
-**Member 2:** `new_challenge_screen.dart` uses `SampleQuestionSource` and a fixed category list. Swap in `ApiQuestionSource` and the API categories there.
+**Member 2:** challenges get their questions from the shared `QuestionSource` in `main.dart`, so nothing to change for the source. `new_challenge_screen.dart` still has a fixed category list. Swap in the API categories there.
 **Member 4:** if offline games are uploaded later, use the same idea: a fixed result id and a transaction that skips results that already exist.
-**Member 5:** for "challenge received / finished" notifications, listen to `challenges` where `players` contains the user and react to new `pending` documents or `status` changing to `completed`.
+**Member 5:** for "challenge received / finished" notifications, use `ChallengesProvider` (available on every screen after login). Its `challenges` list updates live, so react to new `pending` challenges or a `status` changing to `completed`.
 
 ### Leaderboards, match history & stats (Member 3)
 Firestore layout:
