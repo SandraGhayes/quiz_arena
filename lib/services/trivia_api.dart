@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../models/question.dart';
 import '../models/trivia_category.dart';
+import 'api/api_exceptions.dart';
 
 /// API service for Open Trivia DB: builds the requests and turns the JSON
 /// into models. Screens never use this directly; they go through a provider.
@@ -15,7 +16,7 @@ class TriviaApi {
 
   /// GET /api_category.php
   Future<List<TriviaCategory>> getCategories() async {
-    final response = await _dio.get('/api_category.php');
+    final response = await _get('/api_category.php');
     final List<dynamic> data = response.data['trivia_categories'];
     return data
         .map((json) => TriviaCategory.fromJson(json as Map<String, dynamic>))
@@ -30,7 +31,7 @@ class TriviaApi {
     int? categoryId,
     String? difficulty,
   }) async {
-    final response = await _dio.get(
+    final response = await _get(
       '/api.php',
       queryParameters: {
         'amount': amount,
@@ -44,5 +45,19 @@ class TriviaApi {
     return data
         .map((json) => Question.fromApiJson(json as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Callers get the ApiException set by ErrorMappingInterceptor
+  /// instead of Dio's own DioException.
+  Future<Response> _get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    try {
+      return await _dio.get(path, queryParameters: queryParameters);
+    } on DioException catch (e) {
+      if (e.error is ApiException) throw e.error as ApiException;
+      rethrow;
+    }
   }
 }
