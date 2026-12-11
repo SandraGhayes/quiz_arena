@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/question.dart';
+import '../../providers/challenges_provider.dart';
 import '../../services/challenge_service.dart';
-import '../../services/question_source.dart';
-import '../../services/user_service.dart';
 import 'challenge_details_screen.dart';
 
 class NewChallengeScreen extends StatefulWidget {
-  final String uid;
-
-  const NewChallengeScreen({super.key, required this.uid});
+  const NewChallengeScreen({super.key});
 
   @override
   State<NewChallengeScreen> createState() => _NewChallengeScreenState();
@@ -29,8 +25,6 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
   static const List<String> difficulties = ['easy', 'medium', 'hard'];
 
   final TextEditingController _nicknameController = TextEditingController();
-  final UserService _userService = UserService();
-  final ChallengeService _challengeService = ChallengeService();
 
   String? _category;
   String? _difficulty;
@@ -46,7 +40,6 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
 
   Future<void> _send() async {
     String nickname = _nicknameController.text.trim();
-    QuestionSource questionSource = context.read<QuestionSource>();
     if (nickname.isEmpty) {
       setState(() => _error = "Enter your friend's nickname.");
       return;
@@ -57,35 +50,18 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
       _error = null;
     });
 
-    String? error;
+    ChallengesProvider provider = context.read<ChallengesProvider>();
     String? challengeId;
+    String? error;
     try {
-      UserProfile? me = await _userService.getUser(widget.uid);
-      UserProfile? friend = await _userService.findByNickname(nickname);
-      if (me == null) {
-        error = 'Your profile was not found. Try logging in again.';
-      } else if (friend == null) {
-        error = 'No player is called "$nickname".';
-      } else if (friend.uid == me.uid) {
-        error = "You can't challenge yourself.";
-      } else {
-        List<Question> questions = await questionSource.getQuestions(
-          amount: _questionCount,
-          category: _category,
-          difficulty: _difficulty,
-        );
-        if (questions.isEmpty) {
-          error = 'No questions match these settings. Try other ones.';
-        } else {
-          challengeId = await _challengeService.createChallenge(
-            from: me,
-            to: friend,
-            category: _category,
-            difficulty: _difficulty,
-            questions: questions,
-          );
-        }
-      }
+      challengeId = await provider.sendChallenge(
+        nickname: nickname,
+        category: _category,
+        difficulty: _difficulty,
+        questionCount: _questionCount,
+      );
+    } on ChallengeException catch (e) {
+      error = e.message;
     } catch (e) {
       error = 'Could not send the challenge. Check your connection.';
     }
@@ -96,10 +72,8 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
     if (challengeId != null) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (context) => ChallengeDetailsScreen(
-            challengeId: challengeId!,
-            uid: widget.uid,
-          ),
+          builder: (context) =>
+              ChallengeDetailsScreen(challengeId: challengeId!),
         ),
       );
       return;

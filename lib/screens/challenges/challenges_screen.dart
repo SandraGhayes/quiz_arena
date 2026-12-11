@@ -1,81 +1,32 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/challenge.dart';
-import '../../services/challenge_service.dart';
-import '../../services/user_service.dart';
+import '../../providers/challenges_provider.dart';
 import 'challenge_details_screen.dart';
 import 'new_challenge_screen.dart';
 
 class ChallengesScreen extends StatelessWidget {
   const ChallengesScreen({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    if (Firebase.apps.isEmpty) {
-      return _buildMessage(
-        'Friend challenges are not available yet because Firebase is not set up.',
-      );
-    }
-    String? uid = UserService().currentUid;
-    if (uid == null) {
-      return _buildMessage('Log in to challenge your friends.');
-    }
-    return _ChallengeInbox(uid: uid);
-  }
-
-  Widget _buildMessage(String message) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Friend Challenges')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(message, textAlign: TextAlign.center),
-        ),
-      ),
-    );
-  }
-}
-
-class _ChallengeInbox extends StatefulWidget {
-  final String uid;
-
-  const _ChallengeInbox({required this.uid});
-
-  @override
-  State<_ChallengeInbox> createState() => _ChallengeInboxState();
-}
-
-class _ChallengeInboxState extends State<_ChallengeInbox> {
-  late final Stream<List<Challenge>> _stream;
-
-  @override
-  void initState() {
-    super.initState();
-    _stream = ChallengeService().watchMyChallenges(widget.uid);
-  }
-
-  void _openChallenge(String challengeId) {
+  void _openChallenge(BuildContext context, String challengeId) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => ChallengeDetailsScreen(
-          challengeId: challengeId,
-          uid: widget.uid,
-        ),
+        builder: (context) => ChallengeDetailsScreen(challengeId: challengeId),
       ),
     );
   }
 
-  void _newChallenge() {
+  void _newChallenge(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => NewChallengeScreen(uid: widget.uid),
-      ),
+      MaterialPageRoute(builder: (context) => const NewChallengeScreen()),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    ChallengesProvider provider = context.watch<ChallengesProvider>();
+
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -90,48 +41,40 @@ class _ChallengeInboxState extends State<_ChallengeInbox> {
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
-          onPressed: _newChallenge,
+          onPressed: () => _newChallenge(context),
           icon: const Icon(Icons.add),
           label: const Text('New challenge'),
         ),
-        body: StreamBuilder<List<Challenge>>(
-          stream: _stream,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return const Center(child: Text('Could not load challenges.'));
-            }
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            String uid = widget.uid;
-            List<Challenge> yourTurn = [];
-            List<Challenge> waiting = [];
-            List<Challenge> finished = [];
-            for (Challenge challenge in snapshot.data!) {
-              if (challenge.isCompleted || challenge.isDeclined) {
-                finished.add(challenge);
-              } else if (challenge.canRespond(uid) || challenge.canPlay(uid)) {
-                yourTurn.add(challenge);
-              } else {
-                waiting.add(challenge);
-              }
-            }
-
-            return TabBarView(
-              children: [
-                _buildList(yourTurn, 'Nothing to play right now.'),
-                _buildList(waiting, 'No challenges waiting on friends.'),
-                _buildList(finished, 'No finished challenges yet.'),
-              ],
-            );
-          },
-        ),
+        body: _buildBody(context, provider),
       ),
     );
   }
 
-  Widget _buildList(List<Challenge> challenges, String emptyText) {
+  Widget _buildBody(BuildContext context, ChallengesProvider provider) {
+    if (provider.hasError) {
+      return const Center(child: Text('Could not load challenges.'));
+    }
+    if (provider.challenges == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return TabBarView(
+      children: [
+        _buildList(context, provider, provider.yourTurn,
+            'Nothing to play right now.'),
+        _buildList(context, provider, provider.waiting,
+            'No challenges waiting on friends.'),
+        _buildList(context, provider, provider.finished,
+            'No finished challenges yet.'),
+      ],
+    );
+  }
+
+  Widget _buildList(
+    BuildContext context,
+    ChallengesProvider provider,
+    List<Challenge> challenges,
+    String emptyText,
+  ) {
     if (challenges.isEmpty) {
       return Center(child: Text(emptyText));
     }
@@ -145,11 +88,11 @@ class _ChallengeInboxState extends State<_ChallengeInbox> {
             Challenge challenge = challenges[index];
             return Card(
               child: ListTile(
-                leading: Icon(_iconFor(challenge)),
-                title: Text('vs ${challenge.opponentNickname(widget.uid)}'),
-                subtitle: Text(challenge.statusText(widget.uid)),
+                leading: Icon(_iconFor(challenge, provider.uid)),
+                title: Text('vs ${challenge.opponentNickname(provider.uid)}'),
+                subtitle: Text(challenge.statusText(provider.uid)),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _openChallenge(challenge.id),
+                onTap: () => _openChallenge(context, challenge.id),
               ),
             );
           },
@@ -158,7 +101,7 @@ class _ChallengeInboxState extends State<_ChallengeInbox> {
     );
   }
 
-  IconData _iconFor(Challenge challenge) {
+  IconData _iconFor(Challenge challenge, String uid) {
     if (challenge.isDeclined) {
       return Icons.block;
     }
@@ -166,14 +109,14 @@ class _ChallengeInboxState extends State<_ChallengeInbox> {
       if (challenge.isTie) {
         return Icons.handshake;
       }
-      return challenge.winnerUid == widget.uid
+      return challenge.winnerUid == uid
           ? Icons.emoji_events
           : Icons.flag;
     }
-    if (challenge.canRespond(widget.uid)) {
+    if (challenge.canRespond(uid)) {
       return Icons.mail;
     }
-    if (challenge.canPlay(widget.uid)) {
+    if (challenge.canPlay(uid)) {
       return Icons.play_circle;
     }
     return Icons.hourglass_empty;

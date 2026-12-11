@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/challenges_provider.dart';
 import 'screens/firebase_error_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/user_account/login_screen.dart';
@@ -105,10 +106,14 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
                   FirebaseErrorScreen(onRetry: _retryInitialization),
                 );
               }
-              return _buildApp(
-                auth.currentUser == null
-                    ? const LoginScreen()
-                    : const HomeScreen(),
+              final user = auth.currentUser;
+              if (user == null) return _buildApp(const LoginScreen());
+              return ChangeNotifierProvider(
+                create: (context) => ChallengesProvider(
+                  uid: user.uid,
+                  questionSource: context.read<QuestionSource>(),
+                ),
+                child: _buildApp(const HomeScreen()),
               );
             },
           ),

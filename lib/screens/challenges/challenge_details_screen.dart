@@ -2,42 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/challenge.dart';
-import '../../providers/challenge_game.dart';
-import '../../services/challenge_service.dart';
+import '../../providers/challenges_provider.dart';
 import 'challenge_play_screen.dart';
 
 class ChallengeDetailsScreen extends StatefulWidget {
   final String challengeId;
-  final String uid;
 
-  const ChallengeDetailsScreen({
-    super.key,
-    required this.challengeId,
-    required this.uid,
-  });
+  const ChallengeDetailsScreen({super.key, required this.challengeId});
 
   @override
   State<ChallengeDetailsScreen> createState() => _ChallengeDetailsScreenState();
 }
 
 class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
-  final ChallengeService _service = ChallengeService();
-  late final Stream<Challenge?> _stream;
   bool _busy = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _stream = _service.watchChallenge(widget.challengeId);
-  }
-
   Future<void> _respond(bool accept) async {
+    ChallengesProvider provider = context.read<ChallengesProvider>();
     setState(() => _busy = true);
     try {
       if (accept) {
-        await _service.accept(widget.challengeId, widget.uid);
+        await provider.accept(widget.challengeId);
       } else {
-        await _service.decline(widget.challengeId, widget.uid);
+        await provider.decline(widget.challengeId);
       }
     } catch (e) {
       if (mounted) {
@@ -52,18 +39,11 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
   }
 
   void _play(Challenge challenge) {
-    String nickname = widget.uid == challenge.fromUid
-        ? challenge.fromNickname
-        : challenge.toNickname;
+    ChallengesProvider provider = context.read<ChallengesProvider>();
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => ChangeNotifierProvider(
-          create: (context) => ChallengeGame(
-            challenge: challenge,
-            uid: widget.uid,
-            nickname: nickname,
-            challengeService: _service,
-          ),
+          create: (context) => provider.createGame(challenge),
           child: const ChallengePlayScreen(),
         ),
       ),
@@ -72,41 +52,37 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ChallengesProvider provider = context.watch<ChallengesProvider>();
+
     return Scaffold(
       appBar: AppBar(title: const Text('Challenge')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
-            child: StreamBuilder<Challenge?>(
-              stream: _stream,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return const Center(
-                    child: Text('Could not load this challenge.'),
-                  );
-                }
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                Challenge? challenge = snapshot.data;
-                if (challenge == null) {
-                  return const Center(
-                    child: Text('This challenge no longer exists.'),
-                  );
-                }
-                return _buildDetails(context, challenge);
-              },
-            ),
+            child: _buildBody(context, provider),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildDetails(BuildContext context, Challenge challenge) {
+  Widget _buildBody(BuildContext context, ChallengesProvider provider) {
+    if (provider.hasError) {
+      return const Center(child: Text('Could not load this challenge.'));
+    }
+    if (provider.challenges == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    Challenge? challenge = provider.findChallenge(widget.challengeId);
+    if (challenge == null) {
+      return const Center(child: Text('This challenge no longer exists.'));
+    }
+    return _buildDetails(context, challenge, provider.uid);
+  }
+
+  Widget _buildDetails(BuildContext context, Challenge challenge, String uid) {
     TextTheme textTheme = Theme.of(context).textTheme;
-    String uid = widget.uid;
     String opponentUid = challenge.opponentUid(uid);
     String opponent = challenge.opponentNickname(uid);
 
@@ -131,7 +107,8 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
             style: textTheme.bodyMedium,
           ),
           const SizedBox(height: 24),
-          if (challenge.isCompleted) _buildResultBanner(context, challenge),
+          if (challenge.isCompleted)
+            _buildResultBanner(context, challenge, uid),
           if (!challenge.isCompleted)
             Text(
               challenge.statusText(uid),
@@ -171,7 +148,11 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     );
   }
 
-  Widget _buildResultBanner(BuildContext context, Challenge challenge) {
+  Widget _buildResultBanner(
+    BuildContext context,
+    Challenge challenge,
+    String uid,
+  ) {
     TextTheme textTheme = Theme.of(context).textTheme;
     String title;
     IconData icon;
@@ -180,12 +161,12 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
       title = "It's a tie!";
       icon = Icons.handshake;
       color = Colors.blueGrey;
-    } else if (challenge.winnerUid == widget.uid) {
+    } else if (challenge.winnerUid == uid) {
       title = 'You win!';
       icon = Icons.emoji_events;
       color = Colors.amber.shade600;
     } else {
-      title = '${challenge.opponentNickname(widget.uid)} wins!';
+      title = '${challenge.opponentNickname(uid)} wins!';
       icon = Icons.sentiment_dissatisfied;
       color = Theme.of(context).colorScheme.error;
     }
