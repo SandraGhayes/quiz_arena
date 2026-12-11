@@ -36,8 +36,8 @@ class TriviaApi {
         'amount': amount,
         'type': 'multiple',
         'encode': 'url3986', // see Question.fromApiJson
-        'category': ?categoryId, // left out when null
-        'difficulty': ?difficulty,
+        if (categoryId != null) 'category': categoryId,
+        if (difficulty != null) 'difficulty': difficulty,
       },
     );
     final List<dynamic> data = response.data['results'];
