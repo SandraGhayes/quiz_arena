@@ -34,13 +34,20 @@ void main() {
     },
   );
 
+  // One instance: used by the cached source below, and read by the setup
+  // screens for the category list.
+  ApiQuestionSource apiQuestionSource = ApiQuestionSource(
+    TriviaApi(ApiClient.create()),
+  );
+
   runApp(
     MultiProvider(
       providers: [
         Provider<LocalDatabase>.value(value: localDatabase),
+        Provider<ApiQuestionSource>.value(value: apiQuestionSource),
         Provider<QuestionSource>.value(
           value: CachedQuestionSource(
-            inner: ApiQuestionSource(TriviaApi(ApiClient.create())),
+            inner: apiQuestionSource,
             cache: QuestionCache(() => localDatabase.database),
           ),
         ),
