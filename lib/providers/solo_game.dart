@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/player.dart';
@@ -24,6 +26,14 @@ class SoloGame extends ChangeNotifier {
   final int questionCount;
   final QuestionTimer timer = QuestionTimer(timeLimitSeconds);
   final Player player = Player('You');
+  final Random _random;
+
+  // Lifelines: each one can be used once per game.
+  bool fiftyFiftyUsed = false;
+  bool skipUsed = false;
+
+  /// Wrong answers removed by 50/50 for the current question.
+  final Set<String> hiddenAnswers = {};
 
   List<Question> questions = [];
   SoloPhase phase = SoloPhase.setup;
@@ -43,7 +53,9 @@ class SoloGame extends ChangeNotifier {
     this.category,
     this.difficulty,
     ScoreCalculator? scoreCalculator,
-  }) : scoreCalculator = scoreCalculator ?? ScoreCalculator();
+    Random? random,
+  }) : scoreCalculator = scoreCalculator ?? ScoreCalculator(),
+       _random = random ?? Random();
 
   Question get currentQuestion => questions[currentQuestionIndex];
 
@@ -52,6 +64,45 @@ class SoloGame extends ChangeNotifier {
   int get secondsLeft => timer.secondsLeft;
 
   bool get isLastQuestion => currentQuestionIndex == questions.length - 1;
+
+  bool get canUseFiftyFifty =>
+      phase == SoloPhase.playing && !answered && !fiftyFiftyUsed;
+
+  bool get canUseSkip => phase == SoloPhase.playing && !answered && !skipUsed;
+
+  /// Hides two random wrong answers. Never the correct one.
+  void useFiftyFifty() {
+    if (!canUseFiftyFifty) {
+      return;
+    }
+    List<String> wrong = List.of(currentQuestion.incorrectAnswers)
+      ..shuffle(_random);
+    hiddenAnswers.addAll(wrong.take(2));
+    fiftyFiftyUsed = true;
+    _update();
+  }
+
+  /// Moves on without answering: 0 points, and the streak stays as it is
+  /// (it doesn't grow and isn't lost).
+  void useSkip() {
+    if (!canUseSkip) {
+      return;
+    }
+    int usedMs = timer.stop().clamp(0, timeLimitMs);
+    skipUsed = true;
+    answered = true;
+    player.addAnswer(
+      PlayerAnswer(
+        answer: null,
+        isCorrect: false,
+        points: 0,
+        timeMs: usedMs,
+        skipped: true,
+      ),
+    );
+    _update();
+    _nextAfterFeedback();
+  }
 
   Future<void> start() async {
     if (phase != SoloPhase.setup) {
@@ -98,6 +149,7 @@ class SoloGame extends ChangeNotifier {
   void _startQuestion() {
     answered = false;
     selectedAnswer = null;
+    hiddenAnswers.clear();
     timer.start(onTick: _update, onTimeUp: () => chooseAnswer(null));
   }
 
@@ -176,6 +228,9 @@ class SoloGame extends ChangeNotifier {
     answered = false;
     selectedAnswer = null;
     player.reset();
+    fiftyFiftyUsed = false;
+    skipUsed = false;
+    hiddenAnswers.clear();
     questions = [];
     currentQuestionIndex = 0;
     errorMessage = null;
