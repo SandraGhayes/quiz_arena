@@ -1,0 +1,76 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class GameResult {
+  static const String solo = 'solo';
+  static const String challenge = 'challenge';
+
+  static const String win = 'win';
+  static const String loss = 'loss';
+  static const String tie = 'tie';
+
+  final String id;
+  final String mode;
+  final String? category;
+  final String? difficulty;
+  final int points;
+  final int correct;
+  final int totalQuestions;
+  final int timeMs;
+  final int bestStreak;
+  final String? outcome;
+  final String? opponentNickname;
+  final DateTime? createdAt;
+
+  GameResult({
+    required this.id,
+    required this.mode,
+    required this.category,
+    required this.difficulty,
+    required this.points,
+    required this.correct,
+    required this.totalQuestions,
+    required this.timeMs,
+    required this.bestStreak,
+    required this.outcome,
+    required this.opponentNickname,
+    required this.createdAt,
+  });
+
+  factory GameResult.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    Map<String, dynamic> data = doc.data() ?? {};
+    Timestamp? created = data['createdAt'] as Timestamp?;
+
+    return GameResult(
+      id: doc.id,
+      mode: (data['mode'] ?? solo) as String,
+      category: data['category'] as String?,
+      difficulty: data['difficulty'] as String?,
+      points: (data['points'] ?? 0) as int,
+      correct: (data['correct'] ?? 0) as int,
+      totalQuestions: (data['totalQuestions'] ?? 0) as int,
+      timeMs: (data['timeMs'] ?? 0) as int,
+      bestStreak: (data['bestStreak'] ?? 0) as int,
+      outcome: data['outcome'] as String?,
+      opponentNickname: data['opponentNickname'] as String?,
+      createdAt: created?.toDate(),
+    );
+  }
+
+  bool get isChallenge => mode == challenge;
+
+  String get resultText {
+    if (!isChallenge) {
+      return 'Solo game';
+    }
+    if (outcome == win) {
+      return 'Won';
+    }
+    if (outcome == loss) {
+      return 'Lost';
+    }
+    if (outcome == tie) {
+      return 'Tie';
+    }
+    return 'Waiting for opponent';
+  }
+}
