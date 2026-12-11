@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quiz_arena/services/api/api_exceptions.dart';
+import 'package:quiz_arena/services/api/error_mapping_interceptor.dart';
 import 'package:quiz_arena/services/api/token_interceptor.dart';
 import 'package:quiz_arena/services/trivia_api.dart';
 
@@ -134,4 +136,29 @@ void main() {
     expect(adapter.forPath('/api.php'), hasLength(2));
     expect(adapter.forPath('/api_token.php'), hasLength(2));
   });
+
+  test('with ErrorMappingInterceptor after it, a second 4 is a '
+      'TokenException', () async {
+    final adapter = _FakeAdapter(questionCodes: [4, 4]);
+    final dio = _dioWith(adapter)..interceptors.add(ErrorMappingInterceptor());
+
+    await expectLater(
+      TriviaApi(dio).getQuestions(amount: 1),
+      throwsA(isA<TokenException>()),
+    );
+    expect(adapter.forPath('/api.php'), hasLength(2));
+  });
+
+  test(
+    'with ErrorMappingInterceptor after it, a 3 is still recovered',
+    () async {
+      final adapter = _FakeAdapter(questionCodes: [3, 0]);
+      final dio = _dioWith(adapter)
+        ..interceptors.add(ErrorMappingInterceptor());
+
+      final questions = await TriviaApi(dio).getQuestions(amount: 1);
+
+      expect(questions, hasLength(1));
+    },
+  );
 }
