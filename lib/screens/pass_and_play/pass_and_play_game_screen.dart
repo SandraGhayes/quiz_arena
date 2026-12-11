@@ -85,7 +85,10 @@ class PassAndPlayGameScreen extends StatelessWidget {
           questionNumber: game.currentQuestionIndex + 1,
           totalQuestions: game.questions.length,
           timeLimitSeconds: PassAndPlayGame.timeLimitSeconds,
-          onAnswered: game.submitAnswer,
+          secondsLeft: game.secondsLeft,
+          answered: game.answered,
+          selectedAnswer: game.selectedAnswer,
+          onAnswer: game.chooseAnswer,
         );
       case GamePhase.finished:
         return ResultsView(

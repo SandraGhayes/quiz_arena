@@ -4,21 +4,26 @@ import '../models/challenge.dart';
 import '../models/player.dart';
 import '../models/question.dart';
 import '../services/challenge_service.dart';
+import '../services/question_timer.dart';
 import '../services/score_calculator.dart';
 
 enum ChallengePhase { ready, playing, submitting, submitted, error }
 
 class ChallengeGame extends ChangeNotifier {
   static const int timeLimitSeconds = 20;
+  static const Duration feedbackTime = Duration(milliseconds: 900);
 
   final Challenge challenge;
   final String uid;
   final ChallengeService challengeService;
   final ScoreCalculator scoreCalculator;
   final Player player;
+  final QuestionTimer timer = QuestionTimer(timeLimitSeconds);
 
   ChallengePhase phase = ChallengePhase.ready;
   int currentQuestionIndex = 0;
+  bool answered = false;
+  String? selectedAnswer;
   String? errorMessage;
   bool _disposed = false;
 
@@ -37,19 +42,52 @@ class ChallengeGame extends ChangeNotifier {
 
   int get timeLimitMs => timeLimitSeconds * 1000;
 
+  int get secondsLeft => timer.secondsLeft;
+
   void start() {
     if (phase != ChallengePhase.ready) {
       return;
     }
     phase = ChallengePhase.playing;
+    _startQuestion();
     _update();
   }
 
-  void submitAnswer(String? answer, int timeUsedMs) {
-    if (phase != ChallengePhase.playing) {
+  void _startQuestion() {
+    answered = false;
+    selectedAnswer = null;
+    timer.start(onTick: _update, onTimeUp: () => chooseAnswer(null));
+  }
+
+  void chooseAnswer(String? answer) {
+    if (phase != ChallengePhase.playing || answered) {
       return;
     }
+    int usedMs = timer.stop();
+    if (answer == null) {
+      usedMs = timeLimitMs;
+    }
+    answered = true;
+    selectedAnswer = answer;
+    _recordAnswer(answer, usedMs);
+    _update();
+    Future.delayed(feedbackTime, _goToNextQuestion);
+  }
 
+  void _goToNextQuestion() {
+    if (_disposed || phase != ChallengePhase.playing) {
+      return;
+    }
+    if (currentQuestionIndex < questions.length - 1) {
+      currentQuestionIndex++;
+      _startQuestion();
+      _update();
+    } else {
+      submit();
+    }
+  }
+
+  void _recordAnswer(String? answer, int timeUsedMs) {
     bool isCorrect = currentQuestion.isCorrect(answer);
     int usedMs = timeUsedMs.clamp(0, timeLimitMs);
 
@@ -75,19 +113,13 @@ class ChallengeGame extends ChangeNotifier {
       points: points,
       timeMs: usedMs,
     ));
-
-    if (currentQuestionIndex < questions.length - 1) {
-      currentQuestionIndex++;
-      _update();
-    } else {
-      submit();
-    }
   }
 
   Future<void> forfeit() async {
     if (phase != ChallengePhase.playing) {
       return;
     }
+    timer.stop();
     while (player.answers.length < questions.length) {
       player.addAnswer(PlayerAnswer(
         answer: null,
@@ -137,6 +169,7 @@ class ChallengeGame extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    timer.stop();
     super.dispose();
   }
 }

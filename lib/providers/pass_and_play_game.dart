@@ -3,22 +3,27 @@ import 'package:flutter/foundation.dart';
 import '../models/player.dart';
 import '../models/question.dart';
 import '../services/question_source.dart';
+import '../services/question_timer.dart';
 import '../services/score_calculator.dart';
 
 enum GamePhase { loading, error, handoff, playing, finished }
 
 class PassAndPlayGame extends ChangeNotifier {
   static const int timeLimitSeconds = 20;
+  static const Duration feedbackTime = Duration(milliseconds: 900);
 
   final QuestionSource questionSource;
   final ScoreCalculator scoreCalculator;
   final int questionCount;
   final List<Player> players;
+  final QuestionTimer timer = QuestionTimer(timeLimitSeconds);
 
   List<Question> questions = [];
   GamePhase phase = GamePhase.loading;
   int currentPlayerIndex = 0;
   int currentQuestionIndex = 0;
+  bool answered = false;
+  String? selectedAnswer;
   String? errorMessage;
   bool _disposed = false;
 
@@ -35,6 +40,8 @@ class PassAndPlayGame extends ChangeNotifier {
   Question get currentQuestion => questions[currentQuestionIndex];
 
   int get timeLimitMs => timeLimitSeconds * 1000;
+
+  int get secondsLeft => timer.secondsLeft;
 
   bool get isLastPlayer => currentPlayerIndex == players.length - 1;
 
@@ -78,14 +85,49 @@ class PassAndPlayGame extends ChangeNotifier {
       return;
     }
     phase = GamePhase.playing;
+    _startQuestion();
     _update();
   }
 
-  void submitAnswer(String? answer, int timeUsedMs) {
-    if (phase != GamePhase.playing) {
+  void _startQuestion() {
+    answered = false;
+    selectedAnswer = null;
+    timer.start(onTick: _update, onTimeUp: () => chooseAnswer(null));
+  }
+
+  void chooseAnswer(String? answer) {
+    if (phase != GamePhase.playing || answered) {
       return;
     }
+    int usedMs = timer.stop();
+    if (answer == null) {
+      usedMs = timeLimitMs;
+    }
+    answered = true;
+    selectedAnswer = answer;
+    _recordAnswer(answer, usedMs);
+    _update();
+    Future.delayed(feedbackTime, _goToNextQuestion);
+  }
 
+  void _goToNextQuestion() {
+    if (_disposed || phase != GamePhase.playing) {
+      return;
+    }
+    if (currentQuestionIndex < questions.length - 1) {
+      currentQuestionIndex++;
+      _startQuestion();
+    } else if (!isLastPlayer) {
+      currentQuestionIndex = 0;
+      currentPlayerIndex++;
+      phase = GamePhase.handoff;
+    } else {
+      phase = GamePhase.finished;
+    }
+    _update();
+  }
+
+  void _recordAnswer(String? answer, int timeUsedMs) {
     Player player = currentPlayer;
     bool isCorrect = currentQuestion.isCorrect(answer);
     int usedMs = timeUsedMs.clamp(0, timeLimitMs);
@@ -112,21 +154,12 @@ class PassAndPlayGame extends ChangeNotifier {
       points: points,
       timeMs: usedMs,
     ));
-
-    if (currentQuestionIndex < questions.length - 1) {
-      currentQuestionIndex++;
-    } else if (!isLastPlayer) {
-      currentQuestionIndex = 0;
-      currentPlayerIndex++;
-      phase = GamePhase.handoff;
-    } else {
-      phase = GamePhase.finished;
-    }
-
-    _update();
   }
 
   Future<void> restart() async {
+    timer.stop();
+    answered = false;
+    selectedAnswer = null;
     for (Player player in players) {
       player.reset();
     }
@@ -148,6 +181,7 @@ class PassAndPlayGame extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    timer.stop();
     super.dispose();
   }
 }
