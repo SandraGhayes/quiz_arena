@@ -15,10 +15,13 @@ String? validateNickname(String? value) {
   return null;
 }
 
-String? validateEmail(String? value) {
+String? validateEmail(
+  String? value, {
+  String emptyMessage = 'Please enter an email address.',
+}) {
   final email = (value ?? '').trim();
   if (email.isEmpty) {
-    return 'Please enter an email address.';
+    return emptyMessage;
   }
   if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
     return 'Please enter a valid email address.';

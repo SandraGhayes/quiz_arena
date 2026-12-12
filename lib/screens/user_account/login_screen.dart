@@ -26,16 +26,19 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _login() async {
+  Future<void> _login({bool asGuest = false}) async {
     final auth = context.read<AuthViewModel>();
-    if (auth.isLoading || !_formKey.currentState!.validate()) return;
+    if (auth.isLoading) return;
+    if (!asGuest && !_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    final success = await auth.login(
-      email: _emailController.text.trim(),
-      password: _passwordController.text,
-    );
+    final success = asGuest
+        ? await auth.loginAsGuest()
+        : await auth.login(
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+          );
 
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
 
@@ -130,30 +133,36 @@ class _LoginScreenState extends State<LoginScreen> {
                             : const Text('Login'),
                       ),
                       TextButton(
-                        onPressed: () {
-                          Navigator.push<void>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  const ForgotPasswordScreen(),
-                            ),
-                          );
-                        },
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                                Navigator.push<void>(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const ForgotPasswordScreen(),
+                                  ),
+                                );
+                              },
                         child: const Text('Forgot Password?'),
                       ),
                       TextButton(
-                        onPressed: () {
-                          Navigator.push<void>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const SignUpScreen(),
-                            ),
-                          );
-                        },
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                                Navigator.push<void>(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const SignUpScreen(),
+                                  ),
+                                );
+                              },
                         child: const Text('Create Account'),
                       ),
                       OutlinedButton(
-                        onPressed: () {},
+                        onPressed: isLoading
+                            ? null
+                            : () => _login(asGuest: true),
                         child: const Text('Continue as Guest'),
                       ),
                     ],

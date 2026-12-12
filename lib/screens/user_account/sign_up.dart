@@ -5,7 +5,9 @@ import '../../providers/auth_provider.dart';
 import '../../utils/validators.dart';
 
 class SignUpScreen extends StatefulWidget {
-  const SignUpScreen({super.key});
+  const SignUpScreen({super.key, this.isGuestUpgrade = false});
+
+  final bool isGuestUpgrade;
 
   @override
   State<SignUpScreen> createState() => _SignUpScreenState();
@@ -29,19 +31,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  Future<void> _register() async {
+  Future<void> _submit() async {
     final auth = context.read<AuthViewModel>();
     if (auth.isLoading || !_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    final success = await auth.register(
-      nickname: nicknameController.text.trim(),
-      email: emailController.text.trim(),
-      password: passwordController.text,
-    );
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    final success = widget.isGuestUpgrade
+        ? await auth.upgradeGuestAccount(email: email, password: password)
+        : await auth.register(
+            nickname: nicknameController.text.trim(),
+            email: email,
+            password: password,
+          );
 
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+
+    if (success && widget.isGuestUpgrade) {
+      Navigator.pop(context, true);
+      return;
+    }
 
     final message = auth.errorMessage;
     if (!success && message != null) {
@@ -53,26 +64,42 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final isLoading = context.watch<AuthViewModel>().isLoading;
+    final isGuestUpgrade = widget.isGuestUpgrade;
+    final theme = Theme.of(context);
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+    );
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
+    final screen = Scaffold(
+      appBar: AppBar(),
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: SingleChildScrollView(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Center(
-                        child: Image.asset(
-                          'assets/images/quiz_arena_logo.png',
-                          width: 64,
-                          semanticLabel: 'Quiz Arena logo',
+                      Text(
+                        isGuestUpgrade
+                            ? 'Upgrade Your Account'
+                            : 'Create Account',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        isGuestUpgrade
+                            ? 'Keep your existing progress'
+                            : 'Join Quiz Arena',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -80,11 +107,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         controller: nicknameController,
                         validator: validateNickname,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Nickname',
                           helperText: '3–15 characters',
-                          prefixIcon: Icon(Icons.person_outline),
-                          border: OutlineInputBorder(),
+                          border: fieldBorder,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -93,10 +119,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         validator: validateEmail,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Email',
-                          prefixIcon: Icon(Icons.email_outlined),
-                          border: OutlineInputBorder(),
+                          border: fieldBorder,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -109,8 +134,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
                           labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          border: const OutlineInputBorder(),
+                          border: fieldBorder,
                           suffixIcon: IconButton(
                             tooltip: _hidePassword
                                 ? 'Show password'
@@ -138,8 +162,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         enableSuggestions: false,
                         decoration: InputDecoration(
                           labelText: 'Confirm Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          border: const OutlineInputBorder(),
+                          border: fieldBorder,
                           suffixIcon: IconButton(
                             tooltip: _hideConfirmPassword
                                 ? 'Show confirm password'
@@ -160,21 +183,36 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       ),
                       const SizedBox(height: 16),
                       FilledButton(
-                        onPressed: isLoading ? null : _register,
+                        onPressed: isLoading ? null : _submit,
+                        style: FilledButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
                         child: isLoading
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 20,
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  semanticsLabel: 'Creating account',
+                                  semanticsLabel: isGuestUpgrade
+                                      ? 'Upgrading account'
+                                      : 'Creating account',
                                 ),
                               )
-                            : const Text('Create Account'),
+                            : Text(
+                                isGuestUpgrade
+                                    ? 'Upgrade Account'
+                                    : 'Create Account',
+                              ),
                       ),
                       TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Back to Login'),
+                        onPressed: isGuestUpgrade && isLoading
+                            ? null
+                            : () => Navigator.pop(context),
+                        child: Text(
+                          isGuestUpgrade ? 'Cancel' : 'Back to Login',
+                        ),
                       ),
                     ],
                   ),
@@ -185,5 +223,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
         ),
       ),
     );
+    return PopScope(canPop: !isGuestUpgrade || !isLoading, child: screen);
   }
 }

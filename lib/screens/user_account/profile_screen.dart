@@ -3,33 +3,69 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import 'edit_profile_screen.dart';
+import 'sign_up.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  Future<void> _openGuestUpgrade(BuildContext context) async {
+    final created = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const SignUpScreen(isGuestUpgrade: true),
+      ),
+    );
+    if (!context.mounted || created != true) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Account created successfully.')),
+    );
+  }
 
   Future<void> _confirmLogout(BuildContext context) async {
     final auth = context.read<AuthViewModel>();
     if (auth.isLoading) return;
 
-    final confirmed = await showDialog<bool>(
+    final isGuest = auth.isGuest;
+    final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Log out?'),
-        content: const Text('Do you want to log out of your account?'),
+        content: Text(
+          isGuest
+              ? 'You will lose access to your guest progress if you log out. Create an account to keep your progress.'
+              : 'Do you want to log out of your account?',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Logout'),
-          ),
+          if (isGuest) ...[
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'logout'),
+              child: const Text('Logout'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, 'create-account'),
+              child: const Text('Create Account'),
+            ),
+          ] else
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, 'logout'),
+              child: const Text('Logout'),
+            ),
         ],
       ),
     );
 
-    if (!context.mounted || confirmed != true || auth.isLoading) return;
+    if (!context.mounted || auth.isLoading) return;
+
+    if (action == 'create-account') {
+      await _openGuestUpgrade(context);
+      return;
+    }
+    if (action != 'logout') return;
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     final success = await auth.logout();
@@ -45,9 +81,10 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const nickname = 'QuizMaster';
-    const email = 'player@example.com';
-    const accountType = 'Registered';
-    final isLoading = context.watch<AuthViewModel>().isLoading;
+    final auth = context.watch<AuthViewModel>();
+    final isGuest = auth.isGuest;
+    final isLoading = auth.isLoading;
+    final email = auth.currentUser?.email ?? '';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
@@ -68,31 +105,42 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    nickname,
+                    isGuest ? 'Guest' : nickname,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 16),
-                  const ListTile(title: Text('Email'), subtitle: Text(email)),
-                  const ListTile(
-                    title: Text('Account type'),
-                    subtitle: Text(accountType),
+                  ListTile(
+                    title: const Text('Email'),
+                    subtitle: Text(email.isEmpty ? 'Not registered' : email),
+                  ),
+                  ListTile(
+                    title: const Text('Account type'),
+                    subtitle: Text(isGuest ? 'Guest' : 'Registered'),
                   ),
                   const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () {
-                      Navigator.push<void>(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const EditProfileScreen(
-                            nickname: nickname,
-                            email: email,
+                  if (isGuest)
+                    FilledButton(
+                      onPressed: isLoading
+                          ? null
+                          : () => _openGuestUpgrade(context),
+                      child: const Text('Create Account'),
+                    )
+                  else
+                    FilledButton(
+                      onPressed: () {
+                        Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => EditProfileScreen(
+                              nickname: nickname,
+                              email: email,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                    child: const Text('Edit Profile'),
-                  ),
+                        );
+                      },
+                      child: const Text('Edit Profile'),
+                    ),
                   OutlinedButton(
                     onPressed: isLoading ? null : () => _confirmLogout(context),
                     child: isLoading
