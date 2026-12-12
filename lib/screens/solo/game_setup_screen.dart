@@ -12,7 +12,13 @@ import 'solo_game_screen.dart';
 
 /// Picks category, difficulty and number of questions for a solo game.
 class GameSetupScreen extends StatelessWidget {
-  const GameSetupScreen({super.key});
+  const GameSetupScreen({
+    super.key,
+    this.createResultSaver = FirestoreSoloResultSaver.new,
+  });
+
+  /// Tests pass a fake here, so they don't need Firebase.
+  final SoloResultSaver Function() createResultSaver;
 
   @override
   Widget build(BuildContext context) {
@@ -21,13 +27,15 @@ class GameSetupScreen extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (context) =>
           CategoriesProvider(context.read<ApiQuestionSource>())..load(),
-      child: const _SetupForm(),
+      child: _SetupForm(createResultSaver: createResultSaver),
     );
   }
 }
 
 class _SetupForm extends StatefulWidget {
-  const _SetupForm();
+  const _SetupForm({required this.createResultSaver});
+
+  final SoloResultSaver Function() createResultSaver;
 
   @override
   State<_SetupForm> createState() => _SetupFormState();
@@ -76,7 +84,7 @@ class _SetupFormState extends State<_SetupForm> {
             category: _category,
             difficulty: difficulty,
             uid: uid,
-            resultSaver: uid == null ? null : FirestoreSoloResultSaver(),
+            resultSaver: uid == null ? null : widget.createResultSaver(),
           )..start(),
           child: const SoloGameScreen(),
         ),
