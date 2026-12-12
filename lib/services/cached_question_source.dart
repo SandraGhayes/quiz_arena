@@ -17,11 +17,7 @@ class CachedQuestionSource implements QuestionSource {
   final QuestionSource _inner;
   final QuestionCache _cache;
 
-  CachedQuestionSource({
-    required QuestionSource inner,
-    required QuestionCache cache,
-  }) : _inner = inner,
-       _cache = cache;
+  CachedQuestionSource({required this._inner, required this._cache});
 
   @override
   Future<List<Question>> getQuestions({

@@ -9,8 +9,7 @@ class LocalDatabase {
   final Future<String> Function() _password;
   Future<Database>? _database;
 
-  LocalDatabase({required Future<String> Function() password})
-    : _password = password;
+  LocalDatabase({required this._password});
 
   Future<Database> get database {
     return _database ??= _open();

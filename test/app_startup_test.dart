@@ -67,7 +67,7 @@ void main() {
     var cancellations = 0;
     final sessions = StreamController<User?>(onCancel: () => cancellations++);
     addTearDown(sessions.close);
-    final repository = _TestLogoutRepository(sessions);
+    final repository = _TestSessionRepository(sessions);
     late AuthViewModel auth;
     await tester.pumpWidget(
       QuizArenaApp(
@@ -146,6 +146,196 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     expect(cancellations, 1);
+  });
+
+  testWidgets('signs in as a guest with an empty form and logs out', (
+    tester,
+  ) async {
+    final sessions = StreamController<User?>();
+    addTearDown(sessions.close);
+    final repository = _TestSessionRepository(sessions);
+    late AuthViewModel auth;
+    await tester.pumpWidget(
+      QuizArenaApp(
+        initializeFirebase: () async {},
+        createAuthViewModel: () => auth = AuthViewModel(
+          authStateChanges: sessions.stream,
+          authRepository: repository,
+        ),
+      ),
+    );
+    sessions.add(null);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    final guestButton = find.widgetWithText(
+      OutlinedButton,
+      'Continue as Guest',
+    );
+    await tester.tap(guestButton);
+    await tester.pump();
+    expect(auth.isLoading, isTrue);
+    expect(await auth.loginAsGuest(), isFalse);
+    expect(repository.guestLoginCalls, 1);
+    expect(tester.widget<OutlinedButton>(guestButton).onPressed, isNull);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    for (final label in ['Create Account', 'Forgot Password?']) {
+      final button = find.widgetWithText(TextButton, label);
+      expect(tester.widget<TextButton>(button).onPressed, isNull);
+    }
+    expect(find.text('Please enter an email address.'), findsNothing);
+    expect(find.text('Please enter a password.'), findsNothing);
+
+    repository.guestResult.completeError(
+      FirebaseAuthException(code: 'operation-not-allowed'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Guest mode is currently unavailable.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    repository.guestResult = Completer<UserCredential>();
+    await tester.tap(guestButton);
+    expect(auth.errorMessage, isNull);
+    repository.guestResult.complete(_TestCredential());
+    sessions.add(_TestUser(isAnonymous: true));
+    await tester.pumpAndSettle();
+
+    final home = find.byType(HomeScreen);
+    expect(home, findsOneWidget);
+    expect(auth.isGuest, isTrue);
+    expect(Navigator.of(tester.element(home)).canPop(), isFalse);
+
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Guest'), findsOneWidget);
+    expect(find.text('Not registered'), findsOneWidget);
+    expect(find.text('Edit Profile'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Create Account'), findsOneWidget);
+
+    repository.logoutResult.complete();
+    final logout = find.widgetWithText(OutlinedButton, 'Logout');
+    await tester.tap(logout);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('lose access to your guest progress'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(auth.isGuest, isTrue);
+    expect(repository.logoutCalls, 0);
+
+    await tester.tap(logout);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Logout'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(auth.isGuest, isFalse);
+  });
+
+  testWidgets('upgrades from Profile and keeps the guest UID', (tester) async {
+    final sessions = StreamController<User?>();
+    addTearDown(sessions.close);
+    final repository = _TestSessionRepository(sessions);
+    late AuthViewModel auth;
+    await tester.pumpWidget(
+      QuizArenaApp(
+        initializeFirebase: () async {},
+        createAuthViewModel: () => auth = AuthViewModel(
+          authStateChanges: sessions.stream,
+          authRepository: repository,
+        ),
+      ),
+    );
+    final guest = _TestUser(isAnonymous: true);
+    sessions.add(guest);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pumpAndSettle();
+
+    final createAccount = find.widgetWithText(FilledButton, 'Create Account');
+    final upgradeAccount = find.widgetWithText(FilledButton, 'Upgrade Account');
+    await tester.tap(createAccount);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SignUpScreen>(find.byType(SignUpScreen)).isGuestUpgrade,
+      isTrue,
+    );
+    expect(find.text('Upgrade Your Account'), findsOneWidget);
+    expect(find.text('Keep your existing progress'), findsOneWidget);
+    expect(upgradeAccount, findsOneWidget);
+    expect(createAccount, findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(auth.currentUser, same(guest));
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Logout'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: createAccount),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SignUpScreen), findsOneWidget);
+    expect(find.text('Upgrade Your Account'), findsOneWidget);
+    expect(find.text('Nickname'), findsOneWidget);
+    expect(repository.logoutCalls, 0);
+
+    await tester.tap(upgradeAccount);
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter a nickname.'), findsOneWidget);
+    expect(find.text('Please enter an email address.'), findsOneWidget);
+    expect(repository.upgradeCalls, 0);
+
+    final fields = find.byType(TextFormField);
+    const email = 'upgraded@example.com';
+    await tester.enterText(fields.at(0), 'QuizGuest');
+    await tester.enterText(fields.at(1), email);
+    await tester.enterText(fields.at(2), 'password123');
+    await tester.enterText(fields.at(3), 'password123');
+    await tester.ensureVisible(upgradeAccount);
+    await tester.tap(upgradeAccount);
+    await tester.pump();
+    expect(auth.isLoading, isTrue);
+    expect(
+      await auth.upgradeGuestAccount(email: email, password: 'password123'),
+      isFalse,
+    );
+    expect(repository.upgradeCalls, 1);
+    repository.upgradeResult.completeError(
+      FirebaseAuthException(code: 'credential-already-in-use'),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('This email is associated with another account.'),
+      findsOneWidget,
+    );
+    expect(auth.currentUser, same(guest));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    repository.upgradeResult = Completer<UserCredential>();
+    await tester.tap(upgradeAccount);
+    repository.upgradeResult.complete(_TestCredential(_TestUser(email: email)));
+    await tester.pumpAndSettle();
+    expect(auth.currentUser?.uid, guest.uid);
+    expect(auth.isGuest, isFalse);
+    expect(repository.logoutCalls, 0);
+    expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
+    expect(find.text('Account created successfully.'), findsOneWidget);
+    expect(find.text('Registered'), findsOneWidget);
+    expect(find.text(email), findsOneWidget);
+    expect(createAccount, findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Edit Profile'), findsOneWidget);
+    expect(
+      await auth.upgradeGuestAccount(email: email, password: 'password123'),
+      isFalse,
+    );
+    expect(repository.upgradeCalls, 2);
   });
 
   testWidgets('shows the startup error and retries Firebase initialization', (
@@ -229,11 +419,11 @@ void main() {
     ]) {
       await tester.tap(find.text(button));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, title), findsOneWidget);
       expect(find.widgetWithText(FilledButton, action), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
 
       if (title == 'Forgot Password') {
+        expect(find.widgetWithText(AppBar, title), findsOneWidget);
         final email = find.byType(EditableText);
         expect(
           tester.widget<EditableText>(email).keyboardType,
@@ -242,6 +432,11 @@ void main() {
         expect(tester.widget<EditableText>(email).autocorrect, isFalse);
         await tester.enterText(email, 'player@example.com');
         expect(find.text('player@example.com'), findsOneWidget);
+      } else {
+        final signUp = tester.widget<SignUpScreen>(find.byType(SignUpScreen));
+        expect(signUp.isGuestUpgrade, isFalse);
+        expect(find.text('Join Quiz Arena'), findsOneWidget);
+        expect(find.text('Upgrade Your Account'), findsNothing);
       }
 
       await tester.tap(find.text('Back to Login'));
@@ -449,7 +644,26 @@ void main() {
 AuthViewModel _signedOutAuth() =>
     AuthViewModel(authStateChanges: Stream<User?>.value(null));
 
-class _TestUser extends Fake implements User {}
+class _TestUser extends Fake implements User {
+  _TestUser({this.isAnonymous = false, String? email})
+    : email = isAnonymous ? null : email ?? 'player@example.com';
+
+  @override
+  final String uid = 'test-player';
+
+  @override
+  final bool isAnonymous;
+
+  @override
+  final String? email;
+}
+
+class _TestCredential extends Fake implements UserCredential {
+  _TestCredential([this.user]);
+
+  @override
+  final User? user;
+}
 
 class _TestResetRepository extends AuthRepository {
   String? email;
@@ -462,12 +676,31 @@ class _TestResetRepository extends AuthRepository {
   }
 }
 
-class _TestLogoutRepository extends AuthRepository {
-  _TestLogoutRepository(this.sessions);
+class _TestSessionRepository extends AuthRepository {
+  _TestSessionRepository(this.sessions);
 
   final StreamController<User?> sessions;
+  Completer<UserCredential> guestResult = Completer<UserCredential>();
+  Completer<UserCredential> upgradeResult = Completer<UserCredential>();
   Completer<void> logoutResult = Completer<void>();
+  int guestLoginCalls = 0;
+  int upgradeCalls = 0;
   int logoutCalls = 0;
+
+  @override
+  Future<UserCredential> loginAsGuest() {
+    guestLoginCalls++;
+    return guestResult.future;
+  }
+
+  @override
+  Future<UserCredential> upgradeGuestAccount({
+    required String email,
+    required String password,
+  }) {
+    upgradeCalls++;
+    return upgradeResult.future;
+  }
 
   @override
   Future<void> logout() async {
