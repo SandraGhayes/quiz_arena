@@ -4,6 +4,7 @@ import 'challenges/challenges_screen.dart';
 import 'history/history_screen.dart';
 import 'leaderboard/leaderboard_screen.dart';
 import 'pass_and_play/pass_and_play_setup_screen.dart';
+import 'solo/game_setup_screen.dart';
 import 'user_account/profile_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -38,6 +39,18 @@ class HomeScreen extends StatelessWidget {
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 32),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => const GameSetupScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.person),
+                label: const Text('Solo Game'),
+              ),
+              const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: () {
                   Navigator.of(context).push(
