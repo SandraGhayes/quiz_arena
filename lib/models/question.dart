@@ -24,6 +24,24 @@ class Question {
     );
   }
 
+  /// Reads one item of the "results" list from Open Trivia's api.php.
+  /// We ask the API for encode=url3986 because the default format sends
+  /// HTML entities such as &quot; and &#039; that would show up as-is on
+  /// screen. url3986 text is decoded exactly with Uri.decodeComponent.
+  factory Question.fromApiJson(Map<String, dynamic> json) {
+    return Question(
+      text: _decode(json['question']),
+      category: _decode(json['category']),
+      difficulty: _decode(json['difficulty']),
+      correctAnswer: _decode(json['correct_answer']),
+      incorrectAnswers: (json['incorrect_answers'] as List)
+          .map(_decode)
+          .toList(),
+    );
+  }
+
+  static String _decode(dynamic value) => Uri.decodeComponent(value as String);
+
   Map<String, dynamic> toMap() {
     return {
       'text': text,

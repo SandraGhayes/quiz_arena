@@ -3,12 +3,15 @@ class PlayerAnswer {
   final bool isCorrect;
   final int points;
   final int timeMs;
+  // True when the solo Skip lifeline was used on this question.
+  final bool skipped;
 
   PlayerAnswer({
     required this.answer,
     required this.isCorrect,
     required this.points,
     required this.timeMs,
+    this.skipped = false,
   });
 }
 

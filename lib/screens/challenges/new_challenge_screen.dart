@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/categories_provider.dart';
 import '../../providers/challenges_provider.dart';
+import '../../services/api_question_source.dart';
 import '../../services/challenge_service.dart';
 import 'challenge_details_screen.dart';
 
@@ -13,15 +15,6 @@ class NewChallengeScreen extends StatefulWidget {
 }
 
 class _NewChallengeScreenState extends State<NewChallengeScreen> {
-  static const List<String> categories = [
-    'Art',
-    'Computers',
-    'Geography',
-    'History',
-    'Literature',
-    'Math',
-    'Science',
-  ];
   static const List<String> difficulties = ['easy', 'medium', 'hard'];
 
   final TextEditingController _nicknameController = TextEditingController();
@@ -84,8 +77,70 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
     });
   }
 
+  /// The category list comes from Open Trivia. The stored category is the
+  /// API category name, which ApiQuestionSource turns back into an id.
+  Widget _buildCategoryField(CategoriesProvider categories) {
+    if (categories.isLoading) {
+      return const Row(
+        children: [
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          SizedBox(width: 12),
+          Text('Loading categories...'),
+        ],
+      );
+    }
+    if (categories.error != null) {
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              categories.error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+          TextButton(onPressed: categories.load, child: const Text('Retry')),
+        ],
+      );
+    }
+    return DropdownButtonFormField<String?>(
+      initialValue: _category,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Category',
+        border: OutlineInputBorder(),
+      ),
+      items: [
+        const DropdownMenuItem<String?>(
+          value: null,
+          child: Text('Any category'),
+        ),
+        ...categories.categories.map(
+          (category) => DropdownMenuItem<String?>(
+            value: category.name,
+            child: Text(category.name, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ],
+      onChanged: _sending
+          ? null
+          : (value) => setState(() => _category = value),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (context) =>
+          CategoriesProvider(context.read<ApiQuestionSource>())..load(),
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -108,25 +163,9 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                DropdownButtonFormField<String?>(
-                  initialValue: _category,
-                  decoration: const InputDecoration(
-                    labelText: 'Category',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Any category'),
-                    ),
-                    ...categories.map((category) => DropdownMenuItem<String?>(
-                          value: category,
-                          child: Text(category),
-                        )),
-                  ],
-                  onChanged: _sending
-                      ? null
-                      : (value) => setState(() => _category = value),
+                Consumer<CategoriesProvider>(
+                  builder: (context, categories, child) =>
+                      _buildCategoryField(categories),
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String?>(

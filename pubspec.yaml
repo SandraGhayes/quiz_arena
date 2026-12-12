@@ -42,9 +42,12 @@ dependencies:
   path: ^1.9.1
   sqflite_common: ^2.5.17
   flutter_secure_storage: ^11.2.0
+  dio: ^5.11.1
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   sqflite_common_ffi: ^2.4.5
 

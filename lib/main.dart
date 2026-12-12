@@ -9,11 +9,16 @@ import 'screens/firebase_error_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/user_account/login_screen.dart';
 import 'screens/user_account/splash_screen.dart';
+import 'services/api/api_client.dart';
+import 'services/api_question_source.dart';
+import 'services/cached_question_source.dart';
+import 'services/category_cache.dart';
 import 'services/database_key.dart';
 import 'services/database_lifecycle.dart';
 import 'services/local_database.dart';
+import 'services/question_cache.dart';
 import 'services/question_source.dart';
-import 'services/sample_question_source.dart';
+import 'services/trivia_api.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,11 +35,24 @@ void main() {
     },
   );
 
+  // One instance: used by the cached source below, and read by the setup
+  // screens for the category list.
+  ApiQuestionSource apiQuestionSource = ApiQuestionSource(
+    TriviaApi(ApiClient.create()),
+    categoryCache: CategoryCache(() => localDatabase.database),
+  );
+
   runApp(
     MultiProvider(
       providers: [
         Provider<LocalDatabase>.value(value: localDatabase),
-        Provider<QuestionSource>.value(value: SampleQuestionSource()),
+        Provider<ApiQuestionSource>.value(value: apiQuestionSource),
+        Provider<QuestionSource>.value(
+          value: CachedQuestionSource(
+            inner: apiQuestionSource,
+            cache: QuestionCache(() => localDatabase.database),
+          ),
+        ),
       ],
       child: const QuizArenaApp(),
     ),

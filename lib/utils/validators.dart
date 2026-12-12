@@ -46,3 +46,20 @@ String? validateConfirmPassword(String? value, String password) {
   }
   return null;
 }
+
+/// Number of questions for a solo game: a whole number from 5 to 50
+/// (50 is the most Open Trivia sends in one request).
+String? validateQuestionCount(String? value) {
+  final text = (value ?? '').trim();
+  if (text.isEmpty) {
+    return 'Please enter the number of questions.';
+  }
+  final count = int.tryParse(text);
+  if (count == null) {
+    return 'Please enter a whole number.';
+  }
+  if (count < 5 || count > 50) {
+    return 'Choose between 5 and 50 questions.';
+  }
+  return null;
+}
