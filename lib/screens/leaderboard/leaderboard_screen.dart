@@ -1,0 +1,184 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/leaderboard.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/leaderboard_provider.dart';
+
+class LeaderboardScreen extends StatelessWidget {
+  const LeaderboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    String uid = context.read<AuthViewModel>().currentUser!.uid;
+
+    return ChangeNotifierProvider(
+      create: (context) => LeaderboardProvider(uid),
+      child: const _LeaderboardView(),
+    );
+  }
+}
+
+class _LeaderboardView extends StatelessWidget {
+  const _LeaderboardView();
+
+  @override
+  Widget build(BuildContext context) {
+    LeaderboardProvider provider = context.watch<LeaderboardProvider>();
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Leaderboards'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'All time'),
+              Tab(text: 'This week'),
+            ],
+          ),
+        ),
+        body: _buildBody(provider),
+      ),
+    );
+  }
+
+  Widget _buildBody(LeaderboardProvider provider) {
+    if (provider.hasError) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Could not load the leaderboard.'),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: provider.load,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (provider.global == null || provider.weekly == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return TabBarView(
+      children: [
+        _LeaderboardTab(
+          leaderboard: provider.global!,
+          uid: provider.uid,
+          subtitle: 'Total points',
+          noRankText: 'No points yet',
+          onRefresh: provider.load,
+        ),
+        _LeaderboardTab(
+          leaderboard: provider.weekly!,
+          uid: provider.uid,
+          subtitle: 'Week ${provider.weekKey}',
+          noRankText: 'No points yet this week',
+          onRefresh: provider.load,
+        ),
+      ],
+    );
+  }
+}
+
+class _LeaderboardTab extends StatelessWidget {
+  final Leaderboard leaderboard;
+  final String uid;
+  final String subtitle;
+  final String noRankText;
+  final Future<void> Function() onRefresh;
+
+  const _LeaderboardTab({
+    required this.leaderboard,
+    required this.uid,
+    required this.subtitle,
+    required this.noRankText,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: Column(
+          children: [
+            _buildMyRank(context),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: onRefresh,
+                child: _buildList(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMyRank(BuildContext context) {
+    String rankText = leaderboard.myRank == null
+        ? noRankText
+        : 'Your rank: #${leaderboard.myRank}';
+
+    return Card(
+      margin: const EdgeInsets.all(16),
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: ListTile(
+        leading: const Icon(Icons.person),
+        title: Text(rankText),
+        subtitle: Text(subtitle),
+        trailing: Text(
+          '${leaderboard.myPoints} pts',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList() {
+    List<LeaderboardEntry> entries = leaderboard.entries;
+    if (entries.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const [
+          SizedBox(height: 48),
+          Center(child: Text('No scores yet. Play a challenge!')),
+        ],
+      );
+    }
+
+    List<int> ranks = [];
+    for (int i = 0; i < entries.length; i++) {
+      if (i > 0 && entries[i].points == entries[i - 1].points) {
+        ranks.add(ranks[i - 1]);
+      } else {
+        ranks.add(i + 1);
+      }
+    }
+
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      itemCount: entries.length,
+      itemBuilder: (context, index) {
+        LeaderboardEntry entry = entries[index];
+        bool isMe = entry.uid == uid;
+        return Card(
+          child: ListTile(
+            leading: CircleAvatar(child: Text('${ranks[index]}')),
+            title: Text(
+              isMe ? '${entry.nickname} (you)' : entry.nickname,
+              style: TextStyle(
+                fontWeight: isMe ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+            trailing: Text('${entry.points} pts'),
+          ),
+        );
+      },
+    );
+  }
+}

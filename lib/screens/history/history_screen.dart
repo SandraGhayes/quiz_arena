@@ -1,0 +1,216 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/game_result.dart';
+import '../../models/player_stats.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/history_provider.dart';
+
+class HistoryScreen extends StatelessWidget {
+  const HistoryScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    String uid = context.read<AuthViewModel>().currentUser!.uid;
+
+    return ChangeNotifierProvider(
+      create: (context) => HistoryProvider(uid),
+      child: const _HistoryView(),
+    );
+  }
+}
+
+class _HistoryView extends StatelessWidget {
+  const _HistoryView();
+
+  @override
+  Widget build(BuildContext context) {
+    HistoryProvider provider = context.watch<HistoryProvider>();
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('History & Stats'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Match history'),
+              Tab(text: 'Stats'),
+            ],
+          ),
+        ),
+        body: _buildBody(provider),
+      ),
+    );
+  }
+
+  Widget _buildBody(HistoryProvider provider) {
+    if (provider.hasError) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Could not load your games.'),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: provider.load,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (provider.results == null || provider.stats == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return TabBarView(
+      children: [
+        _HistoryList(results: provider.results!),
+        _StatsView(stats: provider.stats!),
+      ],
+    );
+  }
+}
+
+class _HistoryList extends StatelessWidget {
+  final List<GameResult> results;
+
+  const _HistoryList({required this.results});
+
+  String _formatDate(DateTime? date) {
+    if (date == null) {
+      return '';
+    }
+    String minute = date.minute.toString().padLeft(2, '0');
+    return '${date.day}/${date.month}/${date.year} ${date.hour}:$minute';
+  }
+
+  IconData _iconFor(GameResult result) {
+    if (!result.isChallenge) {
+      return Icons.person;
+    }
+    if (result.outcome == GameResult.win) {
+      return Icons.emoji_events;
+    }
+    if (result.outcome == GameResult.loss) {
+      return Icons.flag;
+    }
+    if (result.outcome == GameResult.tie) {
+      return Icons.handshake;
+    }
+    return Icons.hourglass_empty;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (results.isEmpty) {
+      return const Center(child: Text('No games played yet.'));
+    }
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: results.length,
+          itemBuilder: (context, index) {
+            GameResult result = results[index];
+            String title = result.isChallenge
+                ? 'Challenge vs ${result.opponentNickname ?? 'friend'}'
+                : 'Solo game';
+            return Card(
+              child: ListTile(
+                leading: Icon(_iconFor(result)),
+                title: Text(title),
+                subtitle: Text(
+                  '${result.resultText} · '
+                  '${result.correct}/${result.totalQuestions} correct\n'
+                  '${_formatDate(result.createdAt)}',
+                ),
+                isThreeLine: true,
+                trailing: Text('${result.points} pts'),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _StatsView extends StatelessWidget {
+  final PlayerStats stats;
+
+  const _StatsView({required this.stats});
+
+  String _percent(double value) => '${(value * 100).round()}%';
+
+  @override
+  Widget build(BuildContext context) {
+    TextTheme textTheme = Theme.of(context).textTheme;
+    List<String> categoryNames = stats.categories.keys.toList()..sort();
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    Text('Accuracy', style: textTheme.titleMedium),
+                    Text(
+                      _percent(stats.accuracy),
+                      style: textTheme.displayMedium,
+                    ),
+                    Text('${stats.correct} of ${stats.questions} correct'),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: [
+                  _row('Games played', '${stats.gamesPlayed}'),
+                  _row('Challenge wins', '${stats.wins}'),
+                  _row('Challenge losses', '${stats.losses}'),
+                  _row('Challenge ties', '${stats.ties}'),
+                  _row('Best streak', '${stats.bestStreak}'),
+                  _row('Points earned', '${stats.totalPoints}'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('By category', style: textTheme.titleLarge),
+            const SizedBox(height: 8),
+            if (categoryNames.isEmpty)
+              const Text('Play some games to see your categories.'),
+            for (String name in categoryNames)
+              Card(
+                child: ListTile(
+                  title: Text(name),
+                  subtitle: Text(
+                    '${stats.categories[name]!.games} games · '
+                    '${stats.categories[name]!.correct}/'
+                    '${stats.categories[name]!.questions} correct',
+                  ),
+                  trailing: Text(_percent(stats.categories[name]!.accuracy)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(String label, String value) {
+    return ListTile(
+      title: Text(label),
+      trailing: Text(value),
+    );
+  }
+}

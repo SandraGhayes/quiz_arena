@@ -102,6 +102,8 @@ class Challenge {
   String opponentNickname(String myUid) =>
       myUid == fromUid ? toNickname : fromNickname;
 
+  String nicknameOf(String uid) => uid == fromUid ? fromNickname : toNickname;
+
   bool canPlay(String uid) {
     if (hasSubmitted(uid)) {
       return false;

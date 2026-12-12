@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/pass_and_play_game.dart';
-import '../../services/sample_question_source.dart';
+import '../../services/question_source.dart';
 import 'pass_and_play_game_screen.dart';
 
 class PassAndPlaySetupScreen extends StatefulWidget {
@@ -58,13 +58,15 @@ class _PassAndPlaySetupScreenState extends State<PassAndPlaySetupScreen> {
         .map((controller) => controller.text.trim())
         .toList();
 
+    QuestionSource questionSource = context.read<QuestionSource>();
+
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (context) => ChangeNotifierProvider(
           create: (context) => PassAndPlayGame(
             playerNames: names,
             questionCount: _questionCount,
-            questionSource: SampleQuestionSource(),
+            questionSource: questionSource,
           )..loadQuestions(),
           child: const PassAndPlayGameScreen(),
         ),

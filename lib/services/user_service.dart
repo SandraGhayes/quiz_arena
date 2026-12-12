@@ -24,6 +24,29 @@ class UserService {
     return UserProfile(uid: doc.id, nickname: nickname);
   }
 
+  Future<bool> isNicknameTaken(String nickname) async {
+    DocumentSnapshot<Map<String, dynamic>> doc = await _db
+        .collection('nicknames')
+        .doc(nickname.trim().toLowerCase())
+        .get();
+    return doc.exists;
+  }
+
+  Future<void> createUser(String uid, String nickname) {
+    String name = nickname.trim();
+    WriteBatch batch = _db.batch();
+    batch.set(_db.collection('nicknames').doc(name.toLowerCase()), {
+      'uid': uid,
+    });
+    batch.set(_db.collection('users').doc(uid), {
+      'nickname': name,
+      'nicknameLower': name.toLowerCase(),
+      'totalPoints': 0,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return batch.commit();
+  }
+
   Future<UserProfile?> findByNickname(String nickname) async {
     QuerySnapshot<Map<String, dynamic>> result = await _db
         .collection('users')

@@ -76,7 +76,10 @@ class ChallengePlayScreen extends StatelessWidget {
           questionNumber: game.currentQuestionIndex + 1,
           totalQuestions: game.questions.length,
           timeLimitSeconds: ChallengeGame.timeLimitSeconds,
-          onAnswered: game.submitAnswer,
+          secondsLeft: game.secondsLeft,
+          answered: game.answered,
+          selectedAnswer: game.selectedAnswer,
+          onAnswer: game.chooseAnswer,
         );
       case ChallengePhase.submitting:
         return const Center(
