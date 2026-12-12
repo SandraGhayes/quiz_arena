@@ -12,6 +12,7 @@ import 'screens/user_account/splash_screen.dart';
 import 'services/api/api_client.dart';
 import 'services/api_question_source.dart';
 import 'services/cached_question_source.dart';
+import 'services/category_cache.dart';
 import 'services/database_key.dart';
 import 'services/database_lifecycle.dart';
 import 'services/local_database.dart';
@@ -38,6 +39,7 @@ void main() {
   // screens for the category list.
   ApiQuestionSource apiQuestionSource = ApiQuestionSource(
     TriviaApi(ApiClient.create()),
+    categoryCache: CategoryCache(() => localDatabase.database),
   );
 
   runApp(
