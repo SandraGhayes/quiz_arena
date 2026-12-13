@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
@@ -17,7 +18,10 @@ import 'services/database_key.dart';
 import 'services/database_lifecycle.dart';
 import 'services/local_database.dart';
 import 'services/question_cache.dart';
+import 'services/pending_score_store.dart';
 import 'services/question_source.dart';
+import 'services/score_sync.dart';
+import 'services/solo_result_saver.dart';
 import 'services/trivia_api.dart';
 
 void main() {
@@ -42,9 +46,19 @@ void main() {
     categoryCache: CategoryCache(() => localDatabase.database),
   );
 
+  PendingScoreStore pendingScores = PendingScoreStore(
+    () => localDatabase.database,
+  );
+  ScoreSync scoreSync = ScoreSync(
+    store: pendingScores,
+    createUploader: FirestoreSoloResultSaver.new,
+  );
+
   runApp(
     MultiProvider(
       providers: [
+        Provider<PendingScoreStore>.value(value: pendingScores),
+        Provider<ScoreSync>.value(value: scoreSync),
         Provider<LocalDatabase>.value(value: localDatabase),
         Provider<ApiQuestionSource>.value(value: apiQuestionSource),
         Provider<QuestionSource>.value(
@@ -54,7 +68,12 @@ void main() {
           ),
         ),
       ],
-      child: const QuizArenaApp(),
+      child: QuizArenaApp(
+        initializeFirebase: () async {
+          await _initializeFirebase();
+          scoreSync.start(Connectivity().onConnectivityChanged);
+        },
+      ),
     ),
   );
 }

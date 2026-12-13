@@ -5,7 +5,10 @@ import '../../providers/auth_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/solo_game.dart';
 import '../../services/api_question_source.dart';
+import '../../services/offline_first_solo_result_saver.dart';
+import '../../services/pending_score_store.dart';
 import '../../services/question_source.dart';
+import '../../services/score_sync.dart';
 import '../../services/solo_result_saver.dart';
 import '../../utils/validators.dart';
 import 'solo_game_screen.dart';
@@ -75,6 +78,8 @@ class _SetupFormState extends State<_SetupForm> {
     var user = auth?.currentUser;
     String? uid = (user == null || user.isAnonymous) ? null : user.uid;
 
+    SoloResultSaver? resultSaver = uid == null ? null : _createResultSaver();
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => ChangeNotifierProvider(
@@ -84,11 +89,28 @@ class _SetupFormState extends State<_SetupForm> {
             category: _category,
             difficulty: difficulty,
             uid: uid,
-            resultSaver: uid == null ? null : widget.createResultSaver(),
+            resultSaver: resultSaver,
           )..start(),
           child: const SoloGameScreen(),
         ),
       ),
+    );
+  }
+
+  SoloResultSaver _createResultSaver() {
+    SoloResultSaver online = widget.createResultSaver();
+    PendingScoreStore? store = Provider.of<PendingScoreStore?>(
+      context,
+      listen: false,
+    );
+    if (store == null) {
+      return online;
+    }
+    ScoreSync? scoreSync = Provider.of<ScoreSync?>(context, listen: false);
+    return OfflineFirstSoloResultSaver(
+      online: online,
+      store: store,
+      afterUpload: scoreSync?.syncNow,
     );
   }
 
