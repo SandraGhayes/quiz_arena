@@ -27,6 +27,7 @@ class SoloGame extends ChangeNotifier {
   final ScoreCalculator scoreCalculator;
   final String? category;
   final String? difficulty;
+  final String? unsavedMessage;
   final int questionCount;
 
   /// Null for guests: their games are not saved.
@@ -64,6 +65,7 @@ class SoloGame extends ChangeNotifier {
     this.uid,
     this.resultSaver,
     this.difficulty,
+    this.unsavedMessage,
     ScoreCalculator? scoreCalculator,
     Random? random,
   }) : scoreCalculator = scoreCalculator ?? ScoreCalculator(),

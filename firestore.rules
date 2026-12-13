@@ -38,6 +38,28 @@ service cloud.firestore {
         && request.auth.uid in resource.data.players;
     }
 
+    match /packs/{packId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.authorUid == request.auth.uid
+        && validPack(request.resource.data);
+      allow update: if request.auth != null
+        && resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorUid == request.auth.uid
+        && validPack(request.resource.data);
+      allow delete: if request.auth != null
+        && resource.data.authorUid == request.auth.uid;
+    }
+
+    function validPack(data) {
+      return data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 50
+        && data.questions is list
+        && data.questions.size() >= 1
+        && data.questions.size() <= 50;
+    }
+
     match /results/{resultId} {
       allow get: if request.auth != null
         && (resource == null || resource.data.uid == request.auth.uid);

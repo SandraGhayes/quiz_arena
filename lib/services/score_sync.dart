@@ -18,11 +18,10 @@ class ScoreSync {
   StreamSubscription<List<ConnectivityResult>>? _subscription;
 
   ScoreSync({
-    required PendingScoreStore store,
-    required SoloResultSaver Function() createUploader,
+    required this._store,
+    required this._createUploader,
     this.uploadTimeout = const Duration(seconds: 10),
-  }) : _store = store,
-       _createUploader = createUploader;
+  });
 
   void start(Stream<List<ConnectivityResult>> connectivityChanges) {
     if (_subscription != null) {

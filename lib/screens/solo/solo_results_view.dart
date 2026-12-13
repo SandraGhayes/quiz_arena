@@ -102,7 +102,7 @@ class SoloResultsView extends StatelessWidget {
 
     if (!game.canSave) {
       return Text(
-        'Guest games are not saved.',
+        game.unsavedMessage ?? 'Guest games are not saved.',
         textAlign: TextAlign.center,
         style: textTheme.bodyMedium,
       );

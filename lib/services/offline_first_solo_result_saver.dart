@@ -13,13 +13,11 @@ class OfflineFirstSoloResultSaver implements SoloResultSaver {
   final Future<void> Function()? _afterUpload;
 
   OfflineFirstSoloResultSaver({
-    required SoloResultSaver online,
-    required PendingScoreStore store,
+    required this._online,
+    required this._store,
     this.uploadTimeout = const Duration(seconds: 10),
-    Future<void> Function()? afterUpload,
-  }) : _online = online,
-       _store = store,
-       _afterUpload = afterUpload;
+    this._afterUpload,
+  });
 
   @override
   String newGameId() => _online.newGameId();
