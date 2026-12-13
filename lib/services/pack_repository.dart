@@ -94,6 +94,66 @@ class PackRepository {
     return updated;
   }
 
+  Future<void> markShared(
+    String id, {
+    required bool shared,
+    String? authorUid,
+    String? authorNickname,
+  }) async {
+    Map<String, Object?> values = {'is_shared': shared ? 1 : 0};
+    if (authorUid != null) {
+      values['author_uid'] = authorUid;
+    }
+    if (authorNickname != null) {
+      values['author_nickname'] = authorNickname;
+    }
+    Database db = await _database();
+    int changed = await db.update(
+      packsTable,
+      values,
+      where: 'id = ? AND is_downloaded = 0',
+      whereArgs: [id],
+    );
+    if (changed == 0) {
+      throw StateError('Pack $id does not exist or is not your own pack.');
+    }
+  }
+
+  Future<QuestionPack> saveDownloadedPack(QuestionPack shared) async {
+    QuestionPack pack = _clean(
+      QuestionPack(
+        id: shared.id,
+        title: shared.title,
+        description: shared.description,
+        authorUid: shared.authorUid,
+        authorNickname: shared.authorNickname,
+        isShared: false,
+        isDownloaded: true,
+        createdAt: shared.createdAt,
+        updatedAt: _now(),
+        questions: shared.questions,
+      ),
+    );
+    _checkValid(pack);
+
+    Database db = await _database();
+    await db.transaction((txn) async {
+      List<Map<String, Object?>> existing = await txn.query(
+        packsTable,
+        columns: ['is_downloaded'],
+        where: 'id = ?',
+        whereArgs: [pack.id],
+      );
+      if (existing.isNotEmpty && existing.single['is_downloaded'] == 0) {
+        throw StateError('This pack is already on this phone as your own pack.');
+      }
+      await txn.delete(packsTable, where: 'id = ?', whereArgs: [pack.id]);
+      await txn.insert(packsTable, _packRow(pack));
+      await _insertQuestions(txn, pack);
+    });
+    return pack;
+  }
+
   Future<void> deletePack(String id) async {
     Database db = await _database();
     await db.delete(packsTable, where: 'id = ?', whereArgs: [id]);

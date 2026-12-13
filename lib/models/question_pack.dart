@@ -47,6 +47,21 @@ class QuestionPack {
 
   bool get canEdit => !isDownloaded;
 
+  QuestionPack sharedBy({required String uid, required String nickname}) {
+    return QuestionPack(
+      id: id,
+      title: title,
+      description: description,
+      authorUid: uid,
+      authorNickname: nickname,
+      isShared: true,
+      isDownloaded: false,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      questions: questions,
+    );
+  }
+
   int get questionCount => questions.length;
 
   QuestionPack copyWith({

@@ -4,10 +4,21 @@ import 'package:provider/provider.dart';
 import '../../models/question_pack.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/pack_list_provider.dart';
+import '../../providers/solo_game.dart';
+import '../../services/pack_question_source.dart';
 import '../../services/pack_repository.dart';
+import '../../services/pack_sharing.dart';
+import '../solo/solo_game_screen.dart';
 import 'pack_editor_screen.dart';
+import 'shared_packs_screen.dart';
 
-enum _PackAction { edit, delete }
+enum _PackAction { edit, share, unshare, delete }
+
+String? signedInUid(BuildContext context) {
+  AuthViewModel? auth = Provider.of<AuthViewModel?>(context, listen: false);
+  var user = auth?.currentUser;
+  return (user == null || user.isAnonymous) ? null : user.uid;
+}
 
 class PackListScreen extends StatelessWidget {
   const PackListScreen({super.key});
@@ -15,8 +26,11 @@ class PackListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (context) =>
-          PackListProvider(context.read<PackRepository>())..load(),
+      create: (context) => PackListProvider(
+        context.read<PackRepository>(),
+        sharing: Provider.of<PackSharing?>(context, listen: false),
+        uid: signedInUid(context),
+      )..load(),
       child: const _PackListView(),
     );
   }
@@ -27,13 +41,10 @@ class _PackListView extends StatelessWidget {
 
   Future<void> _openEditor(BuildContext context, QuestionPack? pack) async {
     PackListProvider list = context.read<PackListProvider>();
-    AuthViewModel? auth = Provider.of<AuthViewModel?>(context, listen: false);
-    var user = auth?.currentUser;
-    String? authorUid = (user == null || user.isAnonymous) ? null : user.uid;
-
     bool? saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (context) => PackEditorScreen(pack: pack, authorUid: authorUid),
+        builder: (context) =>
+            PackEditorScreen(pack: pack, authorUid: signedInUid(context)),
       ),
     );
     if (saved == true) {
@@ -41,15 +52,53 @@ class _PackListView extends StatelessWidget {
     }
   }
 
+  Future<void> _openSharedPacks(BuildContext context) async {
+    PackListProvider list = context.read<PackListProvider>();
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (context) => const SharedPacksScreen()),
+    );
+    await list.load();
+  }
+
+  void _play(BuildContext context, QuestionPack pack) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) => ChangeNotifierProvider(
+          create: (context) => SoloGame(
+            questionSource: PackQuestionSource(pack),
+            questionCount: pack.questionCount,
+            category: pack.title,
+            difficulty: PackQuestionSource.difficultyLabel,
+            unsavedMessage:
+                'Custom pack games do not count on the leaderboards.',
+          )..start(),
+          child: const SoloGameScreen(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _runAction(
+    BuildContext context,
+    Future<String> Function() action,
+  ) async {
+    ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    String message = await action();
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _confirmDelete(BuildContext context, QuestionPack pack) async {
     PackListProvider list = context.read<PackListProvider>();
-    ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    String extra = pack.isShared
+        ? ' The shared copy will also be removed for other players.'
+        : '';
     bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete pack?'),
         content: Text(
-          '"${pack.title}" and its questions will be deleted from this phone.',
+          '"${pack.title}" and its questions will be deleted from this phone.'
+          '$extra',
         ),
         actions: [
           TextButton(
@@ -63,17 +112,23 @@ class _PackListView extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed != true) {
-      return;
+    if (confirmed == true && context.mounted) {
+      await _runAction(context, () => list.deletePack(pack));
     }
-    bool deleted = await list.deletePack(pack.id);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          deleted ? 'Deleted "${pack.title}".' : 'Could not delete the pack.',
-        ),
-      ),
-    );
+  }
+
+  void _onAction(BuildContext context, QuestionPack pack, _PackAction action) {
+    PackListProvider list = context.read<PackListProvider>();
+    switch (action) {
+      case _PackAction.edit:
+        _openEditor(context, pack);
+      case _PackAction.share:
+        _runAction(context, () => list.share(pack));
+      case _PackAction.unshare:
+        _runAction(context, () => list.unshare(pack));
+      case _PackAction.delete:
+        _confirmDelete(context, pack);
+    }
   }
 
   @override
@@ -81,7 +136,17 @@ class _PackListView extends StatelessWidget {
     PackListProvider list = context.watch<PackListProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Question Packs')),
+      appBar: AppBar(
+        title: const Text('Question Packs'),
+        actions: [
+          if (list.canBrowse)
+            IconButton(
+              icon: const Icon(Icons.public),
+              tooltip: 'Browse shared packs',
+              onPressed: () => _openSharedPacks(context),
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openEditor(context, null),
         icon: const Icon(Icons.add),
@@ -122,7 +187,8 @@ class _PackListView extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             'You have no question packs yet.\n'
-            'Tap "New pack" to write your own quiz.',
+            'Tap "New pack" to write your own quiz, or browse packs '
+            'shared by other players.',
             textAlign: TextAlign.center,
             style: textTheme.bodyLarge,
           ),
@@ -143,29 +209,28 @@ class _PackListView extends StatelessWidget {
                 pack.isDownloaded ? Icons.download_done : Icons.quiz_outlined,
               ),
               title: Text(pack.title),
-              subtitle: Text(_subtitle(pack)),
-              onTap: pack.canEdit ? () => _openEditor(context, pack) : null,
-              trailing: PopupMenuButton<_PackAction>(
-                tooltip: 'Pack options',
-                onSelected: (action) {
-                  if (action == _PackAction.edit) {
-                    _openEditor(context, pack);
-                  } else {
-                    _confirmDelete(context, pack);
-                  }
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: _PackAction.edit,
-                    enabled: pack.canEdit,
-                    child: const Text('Edit'),
-                  ),
-                  const PopupMenuItem(
-                    value: _PackAction.delete,
-                    child: Text('Delete'),
-                  ),
-                ],
-              ),
+              subtitle: Text(packSubtitle(pack)),
+              isThreeLine: pack.description != null,
+              onTap: pack.canEdit
+                  ? () => _openEditor(context, pack)
+                  : () => _play(context, pack),
+              trailing: list.isBusy(pack)
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.play_arrow),
+                          tooltip: 'Play',
+                          onPressed: () => _play(context, pack),
+                        ),
+                        _buildMenu(context, pack),
+                      ],
+                    ),
             ),
           );
         },
@@ -173,20 +238,41 @@ class _PackListView extends StatelessWidget {
     );
   }
 
-  String _subtitle(QuestionPack pack) {
-    String count = pack.questionCount == 1
-        ? '1 question'
-        : '${pack.questionCount} questions';
-    List<String> parts = [count];
-    if (pack.isDownloaded) {
-      String author = pack.authorNickname ?? 'another player';
-      parts.add('by $author');
-    }
-    if (pack.isShared) {
-      parts.add('shared');
-    }
-    String? description = pack.description;
-    String details = parts.join(' · ');
-    return description == null ? details : '$details\n$description';
+  Widget _buildMenu(BuildContext context, QuestionPack pack) {
+    return PopupMenuButton<_PackAction>(
+      tooltip: 'Pack options',
+      onSelected: (action) => _onAction(context, pack, action),
+      itemBuilder: (context) => [
+        if (pack.canEdit)
+          const PopupMenuItem(value: _PackAction.edit, child: Text('Edit')),
+        if (pack.canEdit)
+          PopupMenuItem(
+            value: _PackAction.share,
+            child: Text(pack.isShared ? 'Update shared copy' : 'Share'),
+          ),
+        if (pack.canEdit && pack.isShared)
+          const PopupMenuItem(
+            value: _PackAction.unshare,
+            child: Text('Stop sharing'),
+          ),
+        const PopupMenuItem(value: _PackAction.delete, child: Text('Delete')),
+      ],
+    );
   }
+}
+
+String packSubtitle(QuestionPack pack) {
+  String count = pack.questionCount == 1
+      ? '1 question'
+      : '${pack.questionCount} questions';
+  List<String> parts = [count];
+  if (pack.isDownloaded) {
+    parts.add('by ${pack.authorNickname ?? 'another player'}');
+  }
+  if (pack.isShared && !pack.isDownloaded) {
+    parts.add('shared');
+  }
+  String? description = pack.description;
+  String details = parts.join(' · ');
+  return description == null ? details : '$details\n$description';
 }

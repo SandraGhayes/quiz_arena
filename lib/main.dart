@@ -19,11 +19,14 @@ import 'services/database_lifecycle.dart';
 import 'services/local_database.dart';
 import 'services/question_cache.dart';
 import 'services/pack_repository.dart';
+import 'services/pack_sharing.dart';
 import 'services/pending_score_store.dart';
 import 'services/question_source.dart';
 import 'services/score_sync.dart';
 import 'services/solo_result_saver.dart';
+import 'services/shared_pack_store.dart';
 import 'services/trivia_api.dart';
+import 'services/user_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +50,15 @@ void main() {
     categoryCache: CategoryCache(() => localDatabase.database),
   );
 
+  PackRepository packRepository = PackRepository(
+    () => localDatabase.database,
+  );
+  PackSharing packSharing = PackSharing(
+    packs: packRepository,
+    store: FirestoreSharedPackStore(),
+    nicknameOf: (uid) async => (await UserService().getUser(uid))?.nickname,
+  );
+
   PendingScoreStore pendingScores = PendingScoreStore(
     () => localDatabase.database,
   );
@@ -59,9 +71,8 @@ void main() {
     MultiProvider(
       providers: [
         Provider<PendingScoreStore>.value(value: pendingScores),
-        Provider<PackRepository>.value(
-          value: PackRepository(() => localDatabase.database),
-        ),
+        Provider<PackRepository>.value(value: packRepository),
+        Provider<PackSharing>.value(value: packSharing),
         Provider<ScoreSync>.value(value: scoreSync),
         Provider<LocalDatabase>.value(value: localDatabase),
         Provider<ApiQuestionSource>.value(value: apiQuestionSource),
