@@ -18,6 +18,7 @@ import 'services/database_key.dart';
 import 'services/database_lifecycle.dart';
 import 'services/local_database.dart';
 import 'services/question_cache.dart';
+import 'services/pack_repository.dart';
 import 'services/pending_score_store.dart';
 import 'services/question_source.dart';
 import 'services/score_sync.dart';
@@ -58,6 +59,9 @@ void main() {
     MultiProvider(
       providers: [
         Provider<PendingScoreStore>.value(value: pendingScores),
+        Provider<PackRepository>.value(
+          value: PackRepository(() => localDatabase.database),
+        ),
         Provider<ScoreSync>.value(value: scoreSync),
         Provider<LocalDatabase>.value(value: localDatabase),
         Provider<ApiQuestionSource>.value(value: apiQuestionSource),
