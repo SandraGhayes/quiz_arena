@@ -9,8 +9,10 @@ import 'package:quiz_arena/screens/firebase_error_screen.dart';
 import 'package:quiz_arena/screens/home_screen.dart';
 import 'package:quiz_arena/screens/pass_and_play/pass_and_play_setup_screen.dart';
 import 'package:quiz_arena/screens/user_account/login_screen.dart';
+import 'package:quiz_arena/screens/user_account/complete_profile_screen.dart';
 import 'package:quiz_arena/screens/user_account/sign_up.dart';
 import 'package:quiz_arena/services/auth_service.dart';
+import 'package:quiz_arena/services/user_service.dart';
 
 void main() {
   testWidgets('keeps the splash visible for two seconds on fast startup', (
@@ -75,6 +77,7 @@ void main() {
         createAuthViewModel: () => auth = AuthViewModel(
           authStateChanges: sessions.stream,
           authRepository: repository,
+          userService: _TestUserService(_savedProfile),
         ),
       ),
     );
@@ -161,6 +164,7 @@ void main() {
         createAuthViewModel: () => auth = AuthViewModel(
           authStateChanges: sessions.stream,
           authRepository: repository,
+          userService: _TestUserService(null),
         ),
       ),
     );
@@ -241,6 +245,7 @@ void main() {
     final sessions = StreamController<User?>();
     addTearDown(sessions.close);
     final repository = _TestSessionRepository(sessions);
+    final userService = _TestUserService(null);
     late AuthViewModel auth;
     await tester.pumpWidget(
       QuizArenaApp(
@@ -248,6 +253,7 @@ void main() {
         createAuthViewModel: () => auth = AuthViewModel(
           authStateChanges: sessions.stream,
           authRepository: repository,
+          userService: userService,
         ),
       ),
     );
@@ -302,7 +308,11 @@ void main() {
     await tester.pump();
     expect(auth.isLoading, isTrue);
     expect(
-      await auth.upgradeGuestAccount(email: email, password: 'password123'),
+      await auth.upgradeGuestAccount(
+        nickname: 'QuizGuest',
+        email: email,
+        password: 'password123',
+      ),
       isFalse,
     );
     expect(repository.upgradeCalls, 1);
@@ -328,15 +338,86 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
     expect(find.text('Account created successfully.'), findsOneWidget);
     expect(find.text('Registered'), findsOneWidget);
+    expect(find.text('QuizGuest'), findsOneWidget);
     expect(find.text(email), findsOneWidget);
     expect(createAccount, findsNothing);
     expect(find.widgetWithText(FilledButton, 'Edit Profile'), findsOneWidget);
     expect(
-      await auth.upgradeGuestAccount(email: email, password: 'password123'),
+      await auth.upgradeGuestAccount(
+        nickname: 'QuizGuest',
+        email: email,
+        password: 'password123',
+      ),
       isFalse,
     );
     expect(repository.upgradeCalls, 2);
   });
+
+  for (final upgrade in [false, true]) {
+    final operation = upgrade ? 'account linking' : 'registration';
+    testWidgets('retries saving a profile after $operation succeeds', (
+      tester,
+    ) async {
+      final sessions = StreamController<User?>();
+      addTearDown(sessions.close);
+      final repository = _TestSessionRepository(sessions);
+      final userService = _TestUserService(null)
+        ..saveError = FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'unavailable',
+        );
+      await tester.pumpWidget(
+        QuizArenaApp(
+          initializeFirebase: () async {},
+          createAuthViewModel: () => AuthViewModel(
+            authStateChanges: sessions.stream,
+            authRepository: repository,
+            userService: userService,
+          ),
+        ),
+      );
+      sessions.add(upgrade ? _TestUser(isAnonymous: true) : null);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      if (upgrade) {
+        await tester.tap(find.byTooltip('Profile'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Create Account'));
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'QuizGuest');
+      await tester.enterText(fields.at(1), 'new@example.com');
+      await tester.enterText(fields.at(2), 'password123');
+      await tester.enterText(fields.at(3), 'password123');
+      final create = find.widgetWithText(
+        FilledButton,
+        upgrade ? 'Upgrade Account' : 'Create Account',
+      );
+      await tester.ensureVisible(create);
+      await tester.tap(create);
+      if (upgrade) {
+        repository.upgradeResult.complete(
+          _TestCredential(_TestUser(email: 'new@example.com')),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(CompleteProfileScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsNothing);
+      expect(
+        find.text('Please check your internet connection and try again.'),
+        findsOneWidget,
+      );
+
+      userService.saveError = null;
+      await tester.tap(find.widgetWithText(FilledButton, 'Save Profile'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(userService.profile?.nickname, 'QuizGuest');
+      expect(repository.registerCalls, upgrade ? 0 : 1);
+      expect(repository.upgradeCalls, upgrade ? 1 : 0);
+    });
+  }
 
   testWidgets('shows the startup error and retries Firebase initialization', (
     tester,
@@ -686,6 +767,18 @@ class _TestSessionRepository extends AuthRepository {
   int guestLoginCalls = 0;
   int upgradeCalls = 0;
   int logoutCalls = 0;
+  int registerCalls = 0;
+
+  @override
+  Future<UserCredential> register({
+    required String email,
+    required String password,
+  }) async {
+    registerCalls++;
+    final user = _TestUser(email: email);
+    sessions.add(user);
+    return _TestCredential(user);
+  }
 
   @override
   Future<UserCredential> loginAsGuest() {
@@ -712,7 +805,10 @@ class _TestSessionRepository extends AuthRepository {
 
 class _TestAuthViewModel extends AuthViewModel {
   _TestAuthViewModel(Stream<User?> sessions)
-    : super(authStateChanges: sessions);
+    : super(
+        authStateChanges: sessions,
+        userService: _TestUserService(_savedProfile),
+      );
 
   Completer<bool> loginResult = Completer<bool>();
 
@@ -727,5 +823,38 @@ class _TestAuthViewModel extends AuthViewModel {
     isLoading = false;
     notifyListeners();
     return success;
+  }
+}
+
+const _savedProfile = UserProfile(
+  uid: 'test-player',
+  nickname: 'QuizMaster',
+  nicknameLower: 'quizmaster',
+);
+
+class _TestUserService extends UserService {
+  _TestUserService(this.profile);
+
+  UserProfile? profile;
+  Object? saveError;
+
+  @override
+  Future<UserProfile?> getUser(
+    String uid, {
+    bool includeIncomplete = false,
+  }) async => profile;
+
+  @override
+  Future<bool> isNicknameTaken(String nickname, {String? forUid}) async =>
+      false;
+
+  @override
+  Future<void> createUser(String uid, String nickname) async {
+    if (saveError case final error?) throw error;
+    profile = UserProfile(
+      uid: uid,
+      nickname: nickname,
+      nicknameLower: nickname.toLowerCase(),
+    );
   }
 }

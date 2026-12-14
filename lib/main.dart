@@ -6,8 +6,10 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/challenges_provider.dart';
+import 'providers/profile_provider.dart';
 import 'screens/firebase_error_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/user_account/complete_profile_screen.dart';
 import 'screens/user_account/login_screen.dart';
 import 'screens/user_account/splash_screen.dart';
 import 'services/api/api_client.dart';
@@ -150,24 +152,45 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
 
         return ChangeNotifierProvider(
           create: (context) => widget.createAuthViewModel(),
-          child: Consumer<AuthViewModel>(
-            builder: (context, auth, child) {
-              if (auth.isInitializing) return _buildApp(const SplashScreen());
-              if (auth.hasSessionError) {
-                return _buildApp(
-                  FirebaseErrorScreen(onRetry: _retryInitialization),
-                );
-              }
-              final user = auth.currentUser;
-              if (user == null) return _buildApp(const LoginScreen());
-              return ChangeNotifierProvider(
-                create: (context) => ChallengesProvider(
-                  uid: user.uid,
-                  questionSource: context.read<QuestionSource>(),
-                ),
-                child: _buildApp(const HomeScreen()),
-              );
-            },
+          child: Builder(
+            builder: (context) => ChangeNotifierProvider<ProfileProvider>.value(
+              value: context.read<AuthViewModel>().profileProvider,
+              child: Consumer2<AuthViewModel, ProfileProvider>(
+                builder: (context, auth, profile, child) {
+                  if (auth.isInitializing) {
+                    return _buildApp(const SplashScreen());
+                  }
+                  if (auth.hasSessionError) {
+                    return _buildApp(
+                      FirebaseErrorScreen(onRetry: _retryInitialization),
+                    );
+                  }
+                  final user = auth.currentUser;
+                  if (user == null || auth.isRegistering) {
+                    return _buildApp(const LoginScreen());
+                  }
+                  if (!user.isAnonymous &&
+                      !auth.isUpgradingGuest &&
+                      (profile.needsProfile ||
+                          profile.profile?.isComplete != true)) {
+                    if (!profile.needsProfile && profile.errorMessage == null) {
+                      return _buildApp(const SplashScreen());
+                    }
+                    return _buildApp(
+                      CompleteProfileScreen(key: ValueKey(user.uid)),
+                    );
+                  }
+                  return ChangeNotifierProvider(
+                    key: ValueKey(user.uid),
+                    create: (context) => ChallengesProvider(
+                      uid: user.uid,
+                      questionSource: context.read<QuestionSource>(),
+                    ),
+                    child: _buildApp(const HomeScreen()),
+                  );
+                },
+              ),
+            ),
           ),
         );
       },
