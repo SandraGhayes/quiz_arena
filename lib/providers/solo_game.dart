@@ -129,6 +129,7 @@ class SoloGame extends ChangeNotifier {
         skipped: true,
       ),
     );
+    // No sound here: a skip is neither right nor wrong.
     _update();
     _nextAfterFeedback();
   }
@@ -252,8 +253,10 @@ class SoloGame extends ChangeNotifier {
       if (player.streak > player.bestStreak) {
         player.bestStreak = player.streak;
       }
+      sounds?.playCorrect();
     } else {
       player.streak = 0;
+      sounds?.playWrong();
     }
 
     int points = scoreCalculator.calculatePoints(

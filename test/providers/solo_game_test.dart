@@ -314,6 +314,58 @@ void main() {
     });
   });
 
+  group('answer sounds', () {
+    /// A game on its first question, with the countdown sounds cleared.
+    Future<SoloGame> startGame(
+      WidgetTester tester,
+      FakeSoundService sounds,
+    ) async {
+      final game = _game(sounds: sounds);
+      await _start(tester, game);
+      sounds.played.clear();
+      return game;
+    }
+
+    testWidgets('a right answer plays the correct sound once', (tester) async {
+      final sounds = FakeSoundService();
+      final game = await startGame(tester, sounds);
+
+      game.chooseAnswer('right');
+      game.chooseAnswer('right');
+      expect(sounds.played, ['correct']);
+      await _end(tester, game);
+    });
+
+    testWidgets('a wrong answer plays the wrong sound', (tester) async {
+      final sounds = FakeSoundService();
+      final game = await startGame(tester, sounds);
+
+      game.chooseAnswer('wrong1');
+      expect(sounds.played, ['wrong']);
+      await _end(tester, game);
+    });
+
+    testWidgets('running out of time plays the wrong sound', (tester) async {
+      final sounds = FakeSoundService();
+      final game = await startGame(tester, sounds);
+
+      await tester.pump(const Duration(seconds: SoloGame.timeLimitSeconds));
+      expect(sounds.played, ['wrong']);
+      await _end(tester, game);
+    });
+
+    testWidgets('a skip is silent', (tester) async {
+      final sounds = FakeSoundService();
+      final game = await startGame(tester, sounds);
+
+      game.useSkip();
+      await tester.pump(SoloGame.feedbackTime);
+      expect(game.currentQuestionIndex, 1);
+      expect(sounds.played, isEmpty);
+      await _end(tester, game);
+    });
+  });
+
   group('50/50', () {
     testWidgets('hides exactly two wrong answers, never the right one', (
       tester,
