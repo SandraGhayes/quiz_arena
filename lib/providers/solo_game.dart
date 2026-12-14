@@ -18,10 +18,11 @@ enum SaveState { idle, saving, saved, failed }
 
 /// One player answering timed questions alone. Same rules as
 /// PassAndPlayGame: 20 seconds per question, points from ScoreCalculator,
-/// and a short pause showing the right answer before the next question.
+/// and a pause showing the right answer before the next question. The pause
+/// is longer here, so the player has time to read the result.
 class SoloGame extends ChangeNotifier {
   static const int timeLimitSeconds = 20;
-  static const Duration feedbackTime = Duration(milliseconds: 900);
+  static const Duration feedbackTime = Duration(milliseconds: 2500);
 
   final QuestionSource questionSource;
   final ScoreCalculator scoreCalculator;

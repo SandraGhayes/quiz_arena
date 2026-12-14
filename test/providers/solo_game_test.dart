@@ -88,7 +88,7 @@ Future<void> _answer(WidgetTester tester, SoloGame game, String? answer) async {
 /// Stops the timer and lets any pending feedback pause run out.
 Future<void> _end(WidgetTester tester, SoloGame game) async {
   game.dispose();
-  await tester.pump(const Duration(seconds: 2));
+  await tester.pump(SoloGame.feedbackTime);
 }
 
 void main() {
@@ -134,6 +134,31 @@ void main() {
       expect(game.errorMessage, 'Could not load questions. Please try again.');
       await _end(tester, game);
     });
+  });
+
+  testWidgets('an answer stays on screen for the whole feedback pause', (
+    tester,
+  ) async {
+    final game = _game();
+    await game.start();
+
+    game.chooseAnswer('wrong1');
+    await tester.pump(
+      SoloGame.feedbackTime - const Duration(milliseconds: 100),
+    );
+    expect(game.currentQuestionIndex, 0);
+    expect(game.answered, isTrue);
+    expect(game.selectedAnswer, 'wrong1');
+
+    // A second tap during the pause changes nothing.
+    game.chooseAnswer('right');
+    expect(game.selectedAnswer, 'wrong1');
+    expect(game.player.answers, hasLength(1));
+
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(game.currentQuestionIndex, 1);
+    expect(game.answered, isFalse);
+    await _end(tester, game);
   });
 
   group('scoring', () {

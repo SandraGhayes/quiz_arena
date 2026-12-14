@@ -105,7 +105,7 @@ void _setScreen(WidgetTester tester, Size size) {
 Future<void> _end(WidgetTester tester, SoloGame game) async {
   await tester.pumpWidget(const SizedBox());
   game.dispose();
-  await tester.pump(const Duration(seconds: 2));
+  await tester.pump(SoloGame.feedbackTime);
 }
 
 void main() {
@@ -198,6 +198,60 @@ void main() {
 
       expect(find.byKey(const ValueKey('answerGrid')), findsOneWidget);
       expect(find.byKey(const ValueKey('answerColumn')), findsNothing);
+      await _end(tester, game);
+    });
+  });
+
+  group('SoloQuestionView after answering', () {
+    Future<SoloGame> showGame(WidgetTester tester) async {
+      _setScreen(tester, const Size(400, 900));
+      final game = await _startedGame();
+      await _pumpView(tester, game);
+      return game;
+    }
+
+    testWidgets('a correct answer shows the points', (tester) async {
+      final game = await showGame(tester);
+      await tester.tap(find.text('right0'));
+      await tester.pump();
+
+      final points = game.player.answers.single.points;
+      expect(find.text('Correct! +$points points'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.cancel), findsNothing);
+      await _end(tester, game);
+    });
+
+    testWidgets('a wrong answer shows the correct one and is frozen', (
+      tester,
+    ) async {
+      final game = await showGame(tester);
+      await tester.tap(find.text('wrong0a'));
+      await tester.pump();
+
+      expect(find.text('Wrong, the answer was right0'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.cancel), findsOneWidget);
+
+      await tester.tap(find.text('right0'), warnIfMissed: false);
+      await tester.pump();
+      expect(game.selectedAnswer, 'wrong0a');
+      expect(find.text('Wrong, the answer was right0'), findsOneWidget);
+      await _end(tester, game);
+    });
+
+    testWidgets('skipping and running out of time have their own text', (
+      tester,
+    ) async {
+      final game = await showGame(tester);
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+      expect(find.text('Skipped'), findsOneWidget);
+
+      await tester.pump(SoloGame.feedbackTime);
+      await tester.pump(const Duration(seconds: SoloGame.timeLimitSeconds));
+      expect(find.text("Time's up!"), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
       await _end(tester, game);
     });
   });

@@ -21,32 +21,50 @@ class SoloQuestionView extends StatelessWidget {
     if (game.selectedAnswer == null) {
       return "Time's up!";
     }
-    if (game.currentQuestion.isCorrect(game.selectedAnswer)) {
-      return 'Correct!';
+    if (_wasCorrect) {
+      return 'Correct! +${game.player.answers.last.points} points';
     }
-    return 'Wrong!';
+    return 'Wrong, the answer was ${game.currentQuestion.correctAnswer}';
   }
 
+  bool get _wasCorrect => game.currentQuestion.isCorrect(game.selectedAnswer);
+
   /// After answering, the correct answer is highlighted, and a wrong pick
-  /// is shown in the error colour.
+  /// is shown in the error colour. The other answers are greyed out.
   ButtonStyle? _answerStyle(ColorScheme colors, String answer) {
     if (!game.answered) {
       return null;
     }
     if (game.currentQuestion.isCorrect(answer)) {
       return FilledButton.styleFrom(
-        backgroundColor: colors.primaryContainer,
-        foregroundColor: colors.onPrimaryContainer,
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
       );
     }
     if (answer == game.selectedAnswer) {
       return FilledButton.styleFrom(
-        backgroundColor: colors.errorContainer,
-        foregroundColor: colors.onErrorContainer,
+        backgroundColor: colors.error,
+        foregroundColor: colors.onError,
       );
     }
     return null;
   }
+
+  Widget? _answerIcon(String answer) {
+    if (!game.answered) {
+      return null;
+    }
+    if (game.currentQuestion.isCorrect(answer)) {
+      return const Icon(Icons.check_circle);
+    }
+    if (answer == game.selectedAnswer) {
+      return const Icon(Icons.cancel);
+    }
+    return null;
+  }
+
+  bool _isHighlighted(String answer) =>
+      game.currentQuestion.isCorrect(answer) || answer == game.selectedAnswer;
 
   @override
   Widget build(BuildContext context) {
@@ -113,36 +131,47 @@ class SoloQuestionView extends StatelessWidget {
           const SizedBox(height: 24),
           IgnorePointer(ignoring: game.answered, child: _buildAnswers(context)),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: game.canUseFiftyFifty ? game.useFiftyFifty : null,
-                  icon: const Icon(Icons.filter_2),
-                  label: const Text('50/50'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: game.canUseSkip ? game.useSkip : null,
-                  icon: const Icon(Icons.skip_next),
-                  label: const Text('Skip'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (game.answered)
-            Text(
-              _feedbackText(),
-              textAlign: TextAlign.center,
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+          // The lifelines can't be used after answering, so the result
+          // takes their place, right under the answers.
+          if (game.answered) _buildFeedback(context) else _buildLifelines(),
         ],
       ),
+    );
+  }
+
+  Widget _buildFeedback(BuildContext context) {
+    ColorScheme colors = Theme.of(context).colorScheme;
+    bool wrong = !_skipped && !_wasCorrect;
+
+    return Text(
+      _feedbackText(),
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+        color: wrong ? colors.error : colors.primary,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+
+  Widget _buildLifelines() {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: game.canUseFiftyFifty ? game.useFiftyFifty : null,
+            icon: const Icon(Icons.filter_2),
+            label: const Text('50/50'),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: game.canUseSkip ? game.useSkip : null,
+            icon: const Icon(Icons.skip_next),
+            label: const Text('Skip'),
+          ),
+        ),
+      ],
     );
   }
 
@@ -158,10 +187,13 @@ class SoloQuestionView extends StatelessWidget {
 
     List<Widget> buttons = [
       for (String answer in answers)
-        FilledButton.tonal(
+        FilledButton.tonalIcon(
           style: _answerStyle(colors, answer),
-          onPressed: () => game.chooseAnswer(answer),
-          child: Padding(
+          onPressed: game.answered && !_isHighlighted(answer)
+              ? null
+              : () => game.chooseAnswer(answer),
+          icon: _answerIcon(answer),
+          label: Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
             child: Text(answer, textAlign: TextAlign.center),
           ),
