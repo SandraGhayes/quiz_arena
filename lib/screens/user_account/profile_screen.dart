@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../providers/profile_provider.dart';
 import 'edit_profile_screen.dart';
 import 'sign_up.dart';
 
@@ -80,11 +81,17 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const nickname = 'QuizMaster';
     final auth = context.watch<AuthViewModel>();
+    final profile = context.watch<ProfileProvider>();
     final isGuest = auth.isGuest;
     final isLoading = auth.isLoading;
     final email = auth.currentUser?.email ?? '';
+    final savedName = profile.profile?.nickname;
+    final nickname = savedName != null && savedName.isNotEmpty
+        ? savedName
+        : isGuest
+        ? 'Guest'
+        : 'Player';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
@@ -105,7 +112,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    isGuest ? 'Guest' : nickname,
+                    nickname,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
@@ -119,6 +126,15 @@ class ProfileScreen extends StatelessWidget {
                     subtitle: Text(isGuest ? 'Guest' : 'Registered'),
                   ),
                   const SizedBox(height: 16),
+                  if (profile.isLoading)
+                    const Center(child: CircularProgressIndicator()),
+                  if (profile.errorMessage case final message?) ...[
+                    Text(message, textAlign: TextAlign.center),
+                    TextButton(
+                      onPressed: profile.refresh,
+                      child: const Text('Try again'),
+                    ),
+                  ],
                   if (isGuest)
                     FilledButton(
                       onPressed: isLoading

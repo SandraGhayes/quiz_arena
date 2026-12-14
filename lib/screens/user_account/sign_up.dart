@@ -40,7 +40,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final email = emailController.text.trim();
     final password = passwordController.text;
     final success = widget.isGuestUpgrade
-        ? await auth.upgradeGuestAccount(email: email, password: password)
+        ? await auth.upgradeGuestAccount(
+            nickname: nicknameController.text.trim(),
+            email: email,
+            password: password,
+          )
         : await auth.register(
             nickname: nicknameController.text.trim(),
             email: email,
