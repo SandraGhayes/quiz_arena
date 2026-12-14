@@ -9,6 +9,8 @@ import 'package:quiz_arena/services/question_source.dart';
 import 'package:quiz_arena/services/score_calculator.dart';
 import 'package:quiz_arena/services/solo_result_saver.dart';
 
+import '../helpers/fake_sound_service.dart';
+
 // testWidgets is used for its fake clock: tester.pump(duration) moves the
 // question timer and the feedback pause forward without real waiting.
 
@@ -65,6 +67,7 @@ class _FakeSaver implements SoloResultSaver {
 SoloGame _game({
   _FakeQuestionSource? source,
   _FakeSaver? saver,
+  FakeSoundService? sounds,
   String? uid = 'user1',
   int seed = 1,
 }) {
@@ -75,8 +78,15 @@ SoloGame _game({
     difficulty: 'easy',
     uid: uid,
     resultSaver: saver,
+    sounds: sounds,
     random: Random(seed),
   );
+}
+
+/// Loads the questions and waits for the countdown to finish.
+Future<void> _start(WidgetTester tester, SoloGame game) async {
+  await game.start();
+  await tester.pump(SoloGame.countdownTime);
 }
 
 /// Answers and waits for the feedback pause, so the next question starts.
@@ -93,16 +103,19 @@ Future<void> _end(WidgetTester tester, SoloGame game) async {
 
 void main() {
   group('phases', () {
-    testWidgets('setup -> loading -> playing -> finished', (tester) async {
+    testWidgets('setup -> loading -> countdown -> playing -> finished', (
+      tester,
+    ) async {
       final source = _FakeQuestionSource();
       final game = _game(source: source);
       final phases = <SoloPhase>[];
       game.addListener(() => phases.add(game.phase));
 
       expect(game.phase, SoloPhase.setup);
-      await game.start();
+      await _start(tester, game);
 
       expect(phases.first, SoloPhase.loading);
+      expect(phases, contains(SoloPhase.countdown));
       expect(game.phase, SoloPhase.playing);
       expect(source.lastCategory, 'Art');
       expect(source.lastDifficulty, 'easy');
@@ -119,7 +132,7 @@ void main() {
       final game = _game(
         source: _FakeQuestionSource(error: const NotEnoughQuestionsException()),
       );
-      await game.start();
+      await _start(tester, game);
 
       expect(game.phase, SoloPhase.error);
       expect(game.errorMessage, const NotEnoughQuestionsException().message);
@@ -128,7 +141,7 @@ void main() {
 
     testWidgets('other errors get a general message', (tester) async {
       final game = _game(source: _FakeQuestionSource(error: Exception('x')));
-      await game.start();
+      await _start(tester, game);
 
       expect(game.phase, SoloPhase.error);
       expect(game.errorMessage, 'Could not load questions. Please try again.');
@@ -136,11 +149,95 @@ void main() {
     });
   });
 
+  group('countdown', () {
+    testWidgets('counts 3, 2, 1, Go! before the first question', (
+      tester,
+    ) async {
+      final game = _game();
+      await game.start();
+
+      for (final number in [3, 2, 1, 0]) {
+        expect(game.phase, SoloPhase.countdown);
+        expect(game.countdown, number);
+        // The question timer waits for the countdown.
+        expect(game.secondsLeft, SoloGame.timeLimitSeconds);
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      expect(game.phase, SoloPhase.playing);
+      expect(game.secondsLeft, SoloGame.timeLimitSeconds);
+      await tester.pump(const Duration(seconds: 1));
+      expect(game.secondsLeft, SoloGame.timeLimitSeconds - 1);
+      await _end(tester, game);
+    });
+
+    testWidgets('ticks on every number and plays the go sound', (tester) async {
+      final sounds = FakeSoundService();
+      final game = _game(sounds: sounds);
+      await game.start();
+      expect(sounds.played, ['tick']);
+
+      await tester.pump(const Duration(seconds: 2));
+      expect(sounds.played, ['tick', 'tick', 'tick']);
+
+      await tester.pump(const Duration(seconds: 2));
+      expect(game.phase, SoloPhase.playing);
+      expect(sounds.played, ['tick', 'tick', 'tick', 'go']);
+      await _end(tester, game);
+    });
+
+    testWidgets('makes no sound after the game is closed', (tester) async {
+      final sounds = FakeSoundService();
+      final game = _game(sounds: sounds);
+      await game.start();
+      game.dispose();
+
+      await tester.pump(SoloGame.countdownTime);
+      expect(sounds.played, ['tick']);
+    });
+
+    testWidgets('answers and lifelines do nothing yet', (tester) async {
+      final game = _game();
+      await game.start();
+
+      game.chooseAnswer('right');
+      game.useFiftyFifty();
+      game.useSkip();
+
+      expect(game.player.answers, isEmpty);
+      expect(game.fiftyFiftyUsed, isFalse);
+      expect(game.skipUsed, isFalse);
+      await _end(tester, game);
+    });
+
+    testWidgets('starts again from 3 after a restart', (tester) async {
+      final game = _game();
+      await game.start();
+      await tester.pump(const Duration(seconds: 2));
+      expect(game.countdown, 1);
+
+      await game.restart();
+      expect(game.countdown, 3);
+      await tester.pump(const Duration(seconds: 1));
+      expect(game.countdown, 2);
+      await _end(tester, game);
+    });
+
+    testWidgets('stops when the game is closed', (tester) async {
+      final game = _game();
+      await game.start();
+      game.dispose();
+
+      await tester.pump(SoloGame.countdownTime);
+      expect(game.phase, SoloPhase.countdown);
+    });
+  });
+
   testWidgets('an answer stays on screen for the whole feedback pause', (
     tester,
   ) async {
     final game = _game();
-    await game.start();
+    await _start(tester, game);
 
     game.chooseAnswer('wrong1');
     await tester.pump(
@@ -165,7 +262,7 @@ void main() {
     testWidgets('correct, wrong and time up', (tester) async {
       final game = _game();
       final calculator = ScoreCalculator();
-      await game.start();
+      await _start(tester, game);
 
       await _answer(tester, game, 'right');
       await _answer(tester, game, 'wrong1');
@@ -196,7 +293,7 @@ void main() {
 
     testWidgets('a streak adds the streak bonus', (tester) async {
       final game = _game();
-      await game.start();
+      await _start(tester, game);
 
       await _answer(tester, game, 'right');
       await _answer(tester, game, 'right');
@@ -223,7 +320,7 @@ void main() {
     ) async {
       for (int seed = 0; seed < 200; seed++) {
         final game = _game(seed: seed);
-        await game.start();
+        await _start(tester, game);
         game.useFiftyFifty();
 
         expect(game.hiddenAnswers, hasLength(2));
@@ -240,7 +337,7 @@ void main() {
       tester,
     ) async {
       final game = _game();
-      await game.start();
+      await _start(tester, game);
 
       expect(game.canUseFiftyFifty, isTrue);
       game.useFiftyFifty();
@@ -256,7 +353,7 @@ void main() {
 
     testWidgets('does nothing after answering', (tester) async {
       final game = _game();
-      await game.start();
+      await _start(tester, game);
 
       game.chooseAnswer('right');
       game.useFiftyFifty();
@@ -272,7 +369,7 @@ void main() {
       tester,
     ) async {
       final game = _game();
-      await game.start();
+      await _start(tester, game);
 
       await _answer(tester, game, 'right');
       game.useSkip();
@@ -292,7 +389,7 @@ void main() {
 
     testWidgets('can only be used once', (tester) async {
       final game = _game();
-      await game.start();
+      await _start(tester, game);
 
       game.useSkip();
       await tester.pump(SoloGame.feedbackTime);
@@ -307,7 +404,7 @@ void main() {
 
   group('saving', () {
     Future<SoloGame> playToEnd(WidgetTester tester, SoloGame game) async {
-      await game.start();
+      await _start(tester, game);
       await _answer(tester, game, 'right');
       await _answer(tester, game, 'right');
       await _answer(tester, game, 'wrong1');
@@ -362,13 +459,14 @@ void main() {
     final source = _FakeQuestionSource();
     final saver = _FakeSaver();
     final game = _game(source: source, saver: saver);
-    await game.start();
+    await _start(tester, game);
 
     game.useFiftyFifty();
     game.useSkip();
     await game.restart();
+    expect(game.phase, SoloPhase.countdown);
     // The old feedback pause must not move the new game on.
-    await tester.pump(SoloGame.feedbackTime);
+    await tester.pump(SoloGame.countdownTime);
 
     expect(source.calls, 2);
     expect(source.lastCategory, 'Art');

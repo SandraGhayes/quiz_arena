@@ -69,7 +69,8 @@ Future<void> _pumpSetup(WidgetTester tester, _FakeCategories categories) {
   );
 }
 
-Future<SoloGame> _startedGame({_FakeSaver? saver}) async {
+/// A game that is past the countdown, on its first question.
+Future<SoloGame> _startedGame(WidgetTester tester, {_FakeSaver? saver}) async {
   final game = SoloGame(
     questionSource: _FakeQuestionSource(),
     questionCount: 3,
@@ -77,6 +78,7 @@ Future<SoloGame> _startedGame({_FakeSaver? saver}) async {
     resultSaver: saver,
   );
   await game.start();
+  await tester.pump(SoloGame.countdownTime);
   return game;
 }
 
@@ -157,12 +159,38 @@ void main() {
     });
   });
 
+  testWidgets('SoloGameScreen counts down, then shows the first question', (
+    tester,
+  ) async {
+    _setScreen(tester, const Size(400, 900));
+    final game = SoloGame(
+      questionSource: _FakeQuestionSource(),
+      questionCount: 3,
+    );
+    await game.start();
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: game,
+        child: const MaterialApp(home: SoloGameScreen()),
+      ),
+    );
+
+    for (final text in ['3', '2', '1', 'Go!']) {
+      expect(find.text(text), findsOneWidget);
+      expect(find.byType(SoloQuestionView), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.byType(SoloQuestionView), findsOneWidget);
+    expect(find.text('Question 1 of 3'), findsOneWidget);
+    await _end(tester, game);
+  });
+
   group('SoloQuestionView', () {
     testWidgets('shows 4 answers and both lifelines; 50/50 leaves 2', (
       tester,
     ) async {
       _setScreen(tester, const Size(400, 900));
-      final game = await _startedGame();
+      final game = await _startedGame(tester);
       await _pumpView(tester, game);
 
       final answers = game.currentQuestion.answers;
@@ -183,7 +211,7 @@ void main() {
 
     testWidgets('uses one column on a phone', (tester) async {
       _setScreen(tester, const Size(400, 900));
-      final game = await _startedGame();
+      final game = await _startedGame(tester);
       await _pumpView(tester, game);
 
       expect(find.byKey(const ValueKey('answerColumn')), findsOneWidget);
@@ -193,7 +221,7 @@ void main() {
 
     testWidgets('uses a 2x2 grid in landscape', (tester) async {
       _setScreen(tester, const Size(900, 500));
-      final game = await _startedGame();
+      final game = await _startedGame(tester);
       await _pumpView(tester, game);
 
       expect(find.byKey(const ValueKey('answerGrid')), findsOneWidget);
@@ -205,7 +233,7 @@ void main() {
   group('SoloQuestionView after answering', () {
     Future<SoloGame> showGame(WidgetTester tester) async {
       _setScreen(tester, const Size(400, 900));
-      final game = await _startedGame();
+      final game = await _startedGame(tester);
       await _pumpView(tester, game);
       return game;
     }
@@ -261,7 +289,7 @@ void main() {
   ) async {
     _setScreen(tester, const Size(800, 2400));
     final saver = _FakeSaver();
-    final game = await _startedGame(saver: saver);
+    final game = await _startedGame(tester, saver: saver);
 
     game.chooseAnswer('right0');
     await tester.pump(SoloGame.feedbackTime);

@@ -26,6 +26,7 @@ import 'services/pending_score_store.dart';
 import 'services/question_source.dart';
 import 'services/score_sync.dart';
 import 'services/solo_result_saver.dart';
+import 'services/sound_service.dart';
 import 'services/shared_pack_store.dart';
 import 'services/trivia_api.dart';
 import 'services/user_service.dart';
@@ -77,6 +78,10 @@ void main() {
         Provider<PackSharing>.value(value: packSharing),
         Provider<ScoreSync>.value(value: scoreSync),
         Provider<LocalDatabase>.value(value: localDatabase),
+        Provider<SoundService>(
+          create: (context) => AssetSoundService(),
+          dispose: (context, sounds) => sounds.dispose(),
+        ),
         Provider<ApiQuestionSource>.value(value: apiQuestionSource),
         Provider<QuestionSource>.value(
           value: CachedQuestionSource(

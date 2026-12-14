@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/solo_game.dart';
+import 'countdown_view.dart';
 import 'solo_question_view.dart';
 import 'solo_results_view.dart';
 
@@ -68,6 +69,8 @@ class SoloGameScreen extends StatelessWidget {
         return const Center(child: CircularProgressIndicator());
       case SoloPhase.error:
         return _buildError(context, game);
+      case SoloPhase.countdown:
+        return CountdownView(secondsLeft: game.countdown);
       case SoloPhase.playing:
         return SoloQuestionView(game: game);
       case SoloPhase.finished:

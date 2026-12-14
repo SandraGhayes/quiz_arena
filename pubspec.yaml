@@ -44,6 +44,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   connectivity_plus: ^7.3.2
   dio: ^5.11.1
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -72,6 +73,7 @@ flutter:
 
   assets:
     - assets/images/quiz_arena_logo.png
+    - assets/sounds/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -8,6 +8,7 @@ import '../../providers/solo_game.dart';
 import '../../services/pack_question_source.dart';
 import '../../services/pack_repository.dart';
 import '../../services/pack_sharing.dart';
+import '../../services/sound_service.dart';
 import '../solo/solo_game_screen.dart';
 import 'pack_editor_screen.dart';
 import 'shared_packs_screen.dart';
@@ -71,6 +72,7 @@ class _PackListView extends StatelessWidget {
             difficulty: PackQuestionSource.difficultyLabel,
             unsavedMessage:
                 'Custom pack games do not count on the leaderboards.',
+            sounds: Provider.of<SoundService?>(context, listen: false),
           )..start(),
           child: const SoloGameScreen(),
         ),

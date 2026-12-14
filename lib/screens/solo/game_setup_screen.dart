@@ -10,6 +10,7 @@ import '../../services/pending_score_store.dart';
 import '../../services/question_source.dart';
 import '../../services/score_sync.dart';
 import '../../services/solo_result_saver.dart';
+import '../../services/sound_service.dart';
 import '../../utils/validators.dart';
 import 'solo_game_screen.dart';
 
@@ -90,6 +91,7 @@ class _SetupFormState extends State<_SetupForm> {
             difficulty: difficulty,
             uid: uid,
             resultSaver: resultSaver,
+            sounds: Provider.of<SoundService?>(context, listen: false),
           )..start(),
           child: const SoloGameScreen(),
         ),

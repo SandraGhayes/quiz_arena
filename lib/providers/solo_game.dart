@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -11,8 +12,9 @@ import '../services/question_source.dart';
 import '../services/question_timer.dart';
 import '../services/score_calculator.dart';
 import '../services/solo_result_saver.dart';
+import '../services/sound_service.dart';
 
-enum SoloPhase { setup, loading, playing, finished, error }
+enum SoloPhase { setup, loading, countdown, playing, finished, error }
 
 enum SaveState { idle, saving, saved, failed }
 
@@ -22,6 +24,10 @@ enum SaveState { idle, saving, saved, failed }
 /// is longer here, so the player has time to read the result.
 class SoloGame extends ChangeNotifier {
   static const int timeLimitSeconds = 20;
+  static const int countdownSeconds = 3;
+
+  /// The whole countdown: 3, 2, 1 and Go!, one second each.
+  static const Duration countdownTime = Duration(seconds: countdownSeconds + 1);
   static const Duration feedbackTime = Duration(milliseconds: 2500);
 
   final QuestionSource questionSource;
@@ -34,6 +40,9 @@ class SoloGame extends ChangeNotifier {
   /// Null for guests: their games are not saved.
   final String? uid;
   final SoloResultSaver? resultSaver;
+
+  /// Null plays no sounds.
+  final SoundService? sounds;
   SaveState saveState = SaveState.idle;
   String? _gameId;
   final QuestionTimer timer = QuestionTimer(timeLimitSeconds);
@@ -50,6 +59,10 @@ class SoloGame extends ChangeNotifier {
   List<Question> questions = [];
   SoloPhase phase = SoloPhase.setup;
   int currentQuestionIndex = 0;
+
+  /// 3, 2, 1, then 0 for "Go!".
+  int countdown = countdownSeconds;
+  Timer? _countdownTimer;
   bool answered = false;
   String? selectedAnswer;
   String? errorMessage;
@@ -65,6 +78,7 @@ class SoloGame extends ChangeNotifier {
     this.category,
     this.uid,
     this.resultSaver,
+    this.sounds,
     this.difficulty,
     this.unsavedMessage,
     ScoreCalculator? scoreCalculator,
@@ -143,8 +157,7 @@ class SoloGame extends ChangeNotifier {
         phase = SoloPhase.error;
       } else {
         questions = loaded;
-        phase = SoloPhase.playing;
-        _startQuestion();
+        _startCountdown();
       }
     } on ApiException catch (e) {
       _fail(e.message);
@@ -159,6 +172,29 @@ class SoloGame extends ChangeNotifier {
   void _fail(String message) {
     errorMessage = message;
     phase = SoloPhase.error;
+  }
+
+  /// The first question and its timer only start when this is over.
+  void _startCountdown() {
+    _countdownTimer?.cancel();
+    countdown = countdownSeconds;
+    phase = SoloPhase.countdown;
+    sounds?.playTick();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (countdown > 0) {
+        countdown--;
+        if (countdown > 0) {
+          sounds?.playTick();
+        } else {
+          sounds?.playGo();
+        }
+      } else {
+        timer.cancel();
+        phase = SoloPhase.playing;
+        _startQuestion();
+      }
+      _update();
+    });
   }
 
   void _startQuestion() {
@@ -278,6 +314,7 @@ class SoloGame extends ChangeNotifier {
   /// Plays again with the same category, difficulty and question count.
   Future<void> restart() async {
     _round++;
+    _countdownTimer?.cancel();
     timer.stop();
     answered = false;
     selectedAnswer = null;
@@ -302,6 +339,7 @@ class SoloGame extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _countdownTimer?.cancel();
     timer.stop();
     super.dispose();
   }
