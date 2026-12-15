@@ -159,6 +159,12 @@ Member 3 screens take every colour from `Theme.of(context).colorScheme` and ever
 ### Testing (Member 3)
 Classes take their dependencies in the constructor so tests can pass fakes: `ChallengeService({db, leaderboard})`, `LeaderboardService({db})`, `ResultService({db, leaderboard})`, `ChallengesProvider(challengeService:, userService:, attemptStore:, connectivityChanges:)`, `HistoryProvider(uid, service:, local:)`, `LeaderboardProvider(uid, service:)`. `Challenge.fromMap` and `GameResult.fromMap` build models without Firestore. Pure logic to unit-test: `Challenge.pickWinner` / `outcomeFor` / `canPlay`, `LeaderboardService.isNewWeeklyBest` / `weekKey`, `Leaderboard.sharedRanks`, `PlayerStats`, `HistoryProvider.merge`.
 
+The Member 3 tests (unit, repository, view-model, widget and integration) are listed with their IDs in `test/MEMBER3_TEST_CASES.md`, ready to copy into the project document. They need no internet or Firebase project:
+- **Dev packages:** `fake_cloud_firestore` (Firestore with transactions, used by the service tests and the friend challenge integration test) and `fake_async` (controls the question timer in view-model tests).
+- **Shared fakes:** `test/helpers/member3_fakes.dart` has a fake `QuestionSource`, `ChallengeService`, `UserService`, an in-memory `ChallengeAttemptStore` and sample questions whose right answer is always `right <n>`. Other members can reuse them.
+- `HistoryScreen` and `LeaderboardScreen` take an optional `service:` so widget tests can pass a fake. The app doesn't pass one, so they use Firestore as before.
+- Integration tests: `integration_test/pass_and_play_test.dart` and `integration_test/friend_challenge_test.dart` (run with `-d <emulator id>`). **Whoever builds the adb auto-test script:** include these two files.
+
 ### Home screen
 `lib/screens/home_screen.dart` is a placeholder with Pass & Play, Friend Challenges, Leaderboards and History & Stats buttons. **Member 5** can redesign it. Just keep buttons that open `PassAndPlaySetupScreen`, `ChallengesScreen`, `LeaderboardScreen` and `HistoryScreen`.
 
