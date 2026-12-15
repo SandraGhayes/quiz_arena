@@ -57,7 +57,7 @@ class ChallengeService {
       'category': category,
       'difficulty': difficulty,
       'questions': questions.map((question) => question.toMap()).toList(),
-      'scores': {},
+      'scores': <String, dynamic>{},
       'winnerUid': null,
       'createdAt': FieldValue.serverTimestamp(),
       'completedAt': null,
