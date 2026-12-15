@@ -1,39 +1,75 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/categories_provider.dart';
 import '../../providers/pass_and_play_game.dart';
+import '../../services/api_question_source.dart';
 import '../../services/question_source.dart';
+import '../../utils/validators.dart';
+import '../widgets/category_field.dart';
 import 'pass_and_play_game_screen.dart';
 
-class PassAndPlaySetupScreen extends StatefulWidget {
+/// Game setup for pass-and-play: 2-4 player names, category, difficulty
+/// and 5-50 questions.
+class PassAndPlaySetupScreen extends StatelessWidget {
   const PassAndPlaySetupScreen({super.key});
 
   @override
-  State<PassAndPlaySetupScreen> createState() =>
-      _PassAndPlaySetupScreenState();
+  Widget build(BuildContext context) {
+    ApiQuestionSource? source = Provider.of<ApiQuestionSource?>(
+      context,
+      listen: false,
+    );
+    if (source == null) {
+      return const _SetupForm(showCategories: false);
+    }
+    return ChangeNotifierProvider(
+      create: (context) => CategoriesProvider(source)..load(),
+      child: const _SetupForm(showCategories: true),
+    );
+  }
 }
 
-class _PassAndPlaySetupScreenState extends State<PassAndPlaySetupScreen> {
+class _SetupForm extends StatefulWidget {
+  final bool showCategories;
+
+  const _SetupForm({required this.showCategories});
+
+  @override
+  State<_SetupForm> createState() => _SetupFormState();
+}
+
+class _SetupFormState extends State<_SetupForm> {
   static const int maxPlayers = 4;
   static const int maxNameLength = 15;
+  static const String _any = 'any';
+  static const List<String> _difficulties = [_any, 'easy', 'medium', 'hard'];
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final List<TextEditingController> _nameControllers = List.generate(
     maxPlayers,
     (index) => TextEditingController(text: 'Player ${index + 1}'),
   );
+  final TextEditingController _countController =
+      TextEditingController(text: '10');
 
   int _playerCount = 2;
-  int _questionCount = 10;
+  String? _category;
+  String _difficulty = _any;
 
   @override
   void dispose() {
     for (TextEditingController controller in _nameControllers) {
       controller.dispose();
     }
+    _countController.dispose();
     super.dispose();
   }
 
+  String _label(String difficulty) =>
+      difficulty[0].toUpperCase() + difficulty.substring(1);
+
+  /// Names are required and must be different, ignoring upper/lower case.
   String? _validateName(String? value, int index) {
     String name = (value ?? '').trim();
     if (name.isEmpty) {
@@ -57,6 +93,8 @@ class _PassAndPlaySetupScreenState extends State<PassAndPlaySetupScreen> {
         .take(_playerCount)
         .map((controller) => controller.text.trim())
         .toList();
+    int questionCount = int.parse(_countController.text.trim());
+    String? difficulty = _difficulty == _any ? null : _difficulty;
 
     QuestionSource questionSource = context.read<QuestionSource>();
 
@@ -65,7 +103,9 @@ class _PassAndPlaySetupScreenState extends State<PassAndPlaySetupScreen> {
         builder: (context) => ChangeNotifierProvider(
           create: (context) => PassAndPlayGame(
             playerNames: names,
-            questionCount: _questionCount,
+            questionCount: questionCount,
+            category: _category,
+            difficulty: difficulty,
             questionSource: questionSource,
           )..loadQuestions(),
           child: const PassAndPlayGameScreen(),
@@ -122,21 +162,46 @@ class _PassAndPlaySetupScreenState extends State<PassAndPlaySetupScreen> {
                         validator: (value) => _validateName(value, i),
                       ),
                     ),
-                  const SizedBox(height: 16),
-                  Text('Number of questions', style: textTheme.titleMedium),
+                  if (widget.showCategories) ...[
+                    const SizedBox(height: 16),
+                    Text('Category', style: textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    CategoryField(
+                      value: _category,
+                      onChanged: (value) => setState(() => _category = value),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  Text('Difficulty', style: textTheme.titleMedium),
                   const SizedBox(height: 8),
-                  SegmentedButton<int>(
-                    segments: const [
-                      ButtonSegment(value: 5, label: Text('5')),
-                      ButtonSegment(value: 10, label: Text('10')),
-                      ButtonSegment(value: 15, label: Text('15')),
+                  SegmentedButton<String>(
+                    segments: [
+                      for (String difficulty in _difficulties)
+                        ButtonSegment(
+                          value: difficulty,
+                          label: Text(_label(difficulty)),
+                        ),
                     ],
-                    selected: {_questionCount},
+                    selected: {_difficulty},
                     onSelectionChanged: (selection) {
                       setState(() {
-                        _questionCount = selection.first;
+                        _difficulty = selection.first;
                       });
                     },
+                  ),
+                  const SizedBox(height: 24),
+                  Text('Number of questions', style: textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _countController,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(
+                      labelText: 'Questions (5-50)',
+                      prefixIcon: Icon(Icons.format_list_numbered),
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: validateQuestionCount,
                   ),
                   const SizedBox(height: 24),
                   Text(

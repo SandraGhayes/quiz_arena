@@ -15,6 +15,8 @@ class PassAndPlayGame extends ChangeNotifier {
   final QuestionSource questionSource;
   final ScoreCalculator scoreCalculator;
   final int questionCount;
+  final String? category;
+  final String? difficulty;
   final List<Player> players;
   final QuestionTimer timer = QuestionTimer(timeLimitSeconds);
 
@@ -31,6 +33,8 @@ class PassAndPlayGame extends ChangeNotifier {
     required List<String> playerNames,
     required this.questionCount,
     required this.questionSource,
+    this.category,
+    this.difficulty,
     ScoreCalculator? scoreCalculator,
   })  : players = playerNames.map((name) => Player(name)).toList(),
         scoreCalculator = scoreCalculator ?? ScoreCalculator();
@@ -64,10 +68,13 @@ class PassAndPlayGame extends ChangeNotifier {
 
   Future<void> loadQuestions() async {
     try {
-      List<Question> loaded =
-          await questionSource.getQuestions(amount: questionCount);
+      List<Question> loaded = await questionSource.getQuestions(
+        amount: questionCount,
+        category: category,
+        difficulty: difficulty,
+      );
       if (loaded.isEmpty) {
-        errorMessage = 'No questions were found.';
+        errorMessage = 'No questions match these settings. Try other ones.';
         phase = GamePhase.error;
       } else {
         questions = loaded;
