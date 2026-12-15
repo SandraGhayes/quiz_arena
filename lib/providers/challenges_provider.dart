@@ -12,14 +12,20 @@ import 'challenge_game.dart';
 class ChallengesProvider extends ChangeNotifier {
   final String uid;
   final QuestionSource questionSource;
-  final ChallengeService _challengeService = ChallengeService();
-  final UserService _userService = UserService();
+  final ChallengeService _challengeService;
+  final UserService _userService;
   late final StreamSubscription<List<Challenge>> _subscription;
 
   List<Challenge>? challenges;
   bool hasError = false;
 
-  ChallengesProvider({required this.uid, required this.questionSource}) {
+  ChallengesProvider({
+    required this.uid,
+    required this.questionSource,
+    ChallengeService? challengeService,
+    UserService? userService,
+  })  : _challengeService = challengeService ?? ChallengeService(),
+        _userService = userService ?? UserService() {
     _subscription = _challengeService.watchMyChallenges(uid).listen(
       (list) {
         challenges = list;

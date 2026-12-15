@@ -4,7 +4,12 @@ import '../models/game_result.dart';
 import 'leaderboard_service.dart';
 
 class ResultService {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFirestore _db;
+  final LeaderboardService _leaderboard;
+
+  ResultService({FirebaseFirestore? db, LeaderboardService? leaderboard})
+      : _db = db ?? FirebaseFirestore.instance,
+        _leaderboard = leaderboard ?? LeaderboardService(db: db);
 
   String newGameId() => _db.collection('results').doc().id;
 
@@ -56,7 +61,7 @@ class ResultService {
         'outcome': null,
         'createdAt': FieldValue.serverTimestamp(),
       });
-      LeaderboardService().addPoints(transaction, uid, nickname, points);
+      _leaderboard.addPoints(transaction, uid, nickname, points);
     });
   }
 }

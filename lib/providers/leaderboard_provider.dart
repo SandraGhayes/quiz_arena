@@ -5,7 +5,7 @@ import '../services/leaderboard_service.dart';
 
 class LeaderboardProvider extends ChangeNotifier {
   final String uid;
-  final LeaderboardService _service = LeaderboardService();
+  final LeaderboardService _service;
 
   Leaderboard? global;
   Leaderboard? weekly;
@@ -13,7 +13,8 @@ class LeaderboardProvider extends ChangeNotifier {
   bool hasError = false;
   bool _disposed = false;
 
-  LeaderboardProvider(this.uid) {
+  LeaderboardProvider(this.uid, {LeaderboardService? service})
+      : _service = service ?? LeaderboardService() {
     load();
   }
 

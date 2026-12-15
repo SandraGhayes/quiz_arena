@@ -6,14 +6,15 @@ import '../services/result_service.dart';
 
 class HistoryProvider extends ChangeNotifier {
   final String uid;
-  final ResultService _service = ResultService();
+  final ResultService _service;
 
   List<GameResult>? results;
   PlayerStats? stats;
   bool hasError = false;
   bool _disposed = false;
 
-  HistoryProvider(this.uid) {
+  HistoryProvider(this.uid, {ResultService? service})
+      : _service = service ?? ResultService() {
     load();
   }
 

@@ -57,8 +57,10 @@ class Challenge {
   });
 
   factory Challenge.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    Map<String, dynamic> data = doc.data() ?? {};
+    return Challenge.fromMap(doc.id, doc.data() ?? {});
+  }
 
+  factory Challenge.fromMap(String id, Map<String, dynamic> data) {
     List<Question> questions = [];
     for (var item in (data['questions'] ?? []) as List) {
       questions.add(Question.fromMap(Map<String, dynamic>.from(item as Map)));
@@ -74,7 +76,7 @@ class Challenge {
     Timestamp? created = data['createdAt'] as Timestamp?;
 
     return Challenge(
-      id: doc.id,
+      id: id,
       fromUid: (data['fromUid'] ?? '') as String,
       fromNickname: (data['fromNickname'] ?? '') as String,
       toUid: (data['toUid'] ?? '') as String,

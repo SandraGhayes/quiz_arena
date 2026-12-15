@@ -5,7 +5,10 @@ import '../models/leaderboard.dart';
 class LeaderboardService {
   static const int topCount = 50;
 
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFirestore _db;
+
+  LeaderboardService({FirebaseFirestore? db})
+      : _db = db ?? FirebaseFirestore.instance;
 
   static String weekKey(DateTime date) {
     DateTime day = DateTime.utc(date.year, date.month, date.day);

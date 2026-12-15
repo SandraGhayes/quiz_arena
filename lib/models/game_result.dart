@@ -37,11 +37,14 @@ class GameResult {
   });
 
   factory GameResult.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    Map<String, dynamic> data = doc.data() ?? {};
+    return GameResult.fromMap(doc.id, doc.data() ?? {});
+  }
+
+  factory GameResult.fromMap(String id, Map<String, dynamic> data) {
     Timestamp? created = data['createdAt'] as Timestamp?;
 
     return GameResult(
-      id: doc.id,
+      id: id,
       mode: (data['mode'] ?? solo) as String,
       category: data['category'] as String?,
       difficulty: data['difficulty'] as String?,

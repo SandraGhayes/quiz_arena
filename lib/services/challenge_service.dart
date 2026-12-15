@@ -16,7 +16,12 @@ class ChallengeException implements Exception {
 }
 
 class ChallengeService {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFirestore _db;
+  final LeaderboardService _leaderboard;
+
+  ChallengeService({FirebaseFirestore? db, LeaderboardService? leaderboard})
+      : _db = db ?? FirebaseFirestore.instance,
+        _leaderboard = leaderboard ?? LeaderboardService(db: db);
 
   CollectionReference<Map<String, dynamic>> get _challenges =>
       _db.collection('challenges');
@@ -182,14 +187,13 @@ class ChallengeService {
         transaction.update(_resultRef(challengeId, opponentUid), {
           'outcome': opponentOutcome,
         });
-        LeaderboardService leaderboard = LeaderboardService();
-        leaderboard.addPoints(
+        _leaderboard.addPoints(
           transaction,
           uid,
           challenge.nicknameOf(uid),
           points,
         );
-        leaderboard.addPoints(
+        _leaderboard.addPoints(
           transaction,
           opponentUid,
           challenge.nicknameOf(opponentUid),
