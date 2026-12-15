@@ -8,6 +8,10 @@ class GameResult {
   static const String loss = 'loss';
   static const String tie = 'tie';
 
+  /// The challenger already played, then the friend declined. The game is
+  /// kept in history but counts as neither a win nor a loss.
+  static const String declined = 'declined';
+
   final String id;
   final String mode;
   final String? category;
@@ -73,6 +77,9 @@ class GameResult {
     }
     if (outcome == tie) {
       return 'Tie';
+    }
+    if (outcome == declined) {
+      return 'Declined by opponent';
     }
     return 'Waiting for opponent';
   }

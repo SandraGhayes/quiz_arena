@@ -98,6 +98,9 @@ class _HistoryList extends StatelessWidget {
     if (result.outcome == GameResult.tie) {
       return Icons.handshake;
     }
+    if (result.outcome == GameResult.declined) {
+      return Icons.block;
+    }
     return Icons.hourglass_empty;
   }
 

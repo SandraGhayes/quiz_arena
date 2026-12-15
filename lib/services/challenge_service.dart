@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/challenge.dart';
+import '../models/game_result.dart';
 import '../models/question.dart';
 import 'leaderboard_service.dart';
 import 'user_service.dart';
@@ -109,6 +110,12 @@ class ChallengeService {
         return;
       }
       transaction.update(ref, {'status': newStatus});
+      if (newStatus == Challenge.declined &&
+          challenge.hasSubmitted(challenge.fromUid)) {
+        transaction.update(_resultRef(challengeId, challenge.fromUid), {
+          'outcome': GameResult.declined,
+        });
+      }
     });
   }
 
