@@ -5,6 +5,9 @@ import '../../models/challenge.dart';
 import '../../providers/challenges_provider.dart';
 import 'challenge_play_screen.dart';
 
+/// One challenge: both scores, the winner when it's finished, and the
+/// buttons to accept, decline or play. The opponent's score stays hidden
+/// until you have played.
 class ChallengeDetailsScreen extends StatefulWidget {
   final String challengeId;
 
@@ -30,6 +33,25 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Something went wrong. Try again.')),
+        );
+      }
+    }
+    if (mounted) {
+      setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _forfeit(Challenge challenge) async {
+    ChallengesProvider provider = context.read<ChallengesProvider>();
+    setState(() => _busy = true);
+    try {
+      await provider.sendForfeit(challenge);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not send. Check your connection.'),
+          ),
         );
       }
     }
@@ -78,11 +100,17 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     if (challenge == null) {
       return const Center(child: Text('This challenge no longer exists.'));
     }
-    return _buildDetails(context, challenge, provider.uid);
+    return _buildDetails(context, challenge, provider);
   }
 
-  Widget _buildDetails(BuildContext context, Challenge challenge, String uid) {
+  Widget _buildDetails(
+    BuildContext context,
+    Challenge challenge,
+    ChallengesProvider provider,
+  ) {
     TextTheme textTheme = Theme.of(context).textTheme;
+    String uid = provider.uid;
+    bool savedOnPhone = provider.hasPendingAttempt(challenge);
     String opponentUid = challenge.opponentUid(uid);
     String opponent = challenge.opponentNickname(uid);
 
@@ -111,12 +139,18 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
             _buildResultBanner(context, challenge, uid),
           if (!challenge.isCompleted)
             Text(
-              challenge.statusText(uid),
+              provider.statusText(challenge),
               textAlign: TextAlign.center,
               style: textTheme.titleMedium,
             ),
           const SizedBox(height: 24),
-          _buildScoreCard(context, 'You', challenge.scores[uid], true),
+          _buildScoreCard(
+            context,
+            'You',
+            challenge.scores[uid],
+            true,
+            savedOnPhone: savedOnPhone,
+          ),
           _buildScoreCard(
             context,
             opponent,
@@ -124,7 +158,15 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
             challenge.hasSubmitted(uid) || challenge.isCompleted,
           ),
           const SizedBox(height: 24),
-          if (challenge.canRespond(uid)) ...[
+          if (savedOnPhone) ...[
+            OutlinedButton.icon(
+              onPressed: provider.syncPending,
+              icon: const Icon(Icons.cloud_upload),
+              label: const Text('Send my score now'),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (provider.canRespond(challenge)) ...[
             FilledButton.icon(
               onPressed: _busy ? null : () => _respond(true),
               icon: const Icon(Icons.check),
@@ -137,7 +179,20 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
               label: const Text('Decline'),
             ),
           ],
-          if (challenge.canPlay(uid))
+          if (provider.mustForfeit(challenge)) ...[
+            const Text(
+              'You started this challenge but never finished it, so it '
+              "can't be played again. Send your result to finish it.",
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy ? null : () => _forfeit(challenge),
+              icon: const Icon(Icons.flag),
+              label: const Text('Send 0 points'),
+            ),
+          ],
+          if (provider.canPlay(challenge))
             FilledButton.icon(
               onPressed: () => _play(challenge),
               icon: const Icon(Icons.play_arrow),
@@ -154,21 +209,22 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     String uid,
   ) {
     TextTheme textTheme = Theme.of(context).textTheme;
+    ColorScheme colors = Theme.of(context).colorScheme;
     String title;
     IconData icon;
     Color color;
     if (challenge.isTie) {
       title = "It's a tie!";
       icon = Icons.handshake;
-      color = Colors.blueGrey;
+      color = colors.secondary;
     } else if (challenge.winnerUid == uid) {
       title = 'You win!';
       icon = Icons.emoji_events;
-      color = Colors.amber.shade600;
+      color = colors.tertiary;
     } else {
       title = '${challenge.opponentNickname(uid)} wins!';
       icon = Icons.sentiment_dissatisfied;
-      color = Theme.of(context).colorScheme.error;
+      color = colors.error;
     }
     return Column(
       children: [
@@ -189,11 +245,14 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     BuildContext context,
     String name,
     ChallengeScore? score,
-    bool showScore,
-  ) {
+    bool showScore, {
+    bool savedOnPhone = false,
+  }) {
     String subtitle;
     String trailing = '';
-    if (score == null) {
+    if (score == null && savedOnPhone) {
+      subtitle = 'Played, waiting to upload';
+    } else if (score == null) {
       subtitle = 'Not played yet';
     } else if (!showScore) {
       subtitle = 'Played, play yours to see the score';

@@ -88,14 +88,32 @@ service cloud.firestore {
         && request.resource.data.points >= resource.data.points;
     }
 
+    // Friend challenges (Member 3). The two players can only change the
+    // status, their own score, the winner and their own "started" mark.
+    // Only the invited player can accept or decline.
     match /challenges/{challengeId} {
       allow read: if request.auth != null
         && request.auth.uid in resource.data.players;
       allow create: if request.auth != null
         && request.resource.data.fromUid == request.auth.uid
-        && request.resource.data.status == 'pending';
+        && request.resource.data.status == 'pending'
+        && request.resource.data.players == [request.auth.uid, request.resource.data.toUid]
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.questions is list
+        && request.resource.data.questions.size() > 0
+        && request.resource.data.questions.size() <= 50;
       allow update: if request.auth != null
-        && request.auth.uid in resource.data.players;
+        && request.auth.uid in resource.data.players
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'scores', 'winnerUid', 'completedAt', 'startedBy'])
+        && request.resource.data.scores.diff(resource.data.scores).affectedKeys()
+          .hasOnly([request.auth.uid])
+        && request.resource.data.get('startedBy', []).toSet()
+          .difference(resource.data.get('startedBy', []).toSet())
+          .hasOnly([request.auth.uid])
+        && (request.resource.data.status == resource.data.status
+          || request.resource.data.status == 'completed'
+          || request.auth.uid == resource.data.toUid);
     }
 
     match /packs/{packId} {

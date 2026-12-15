@@ -1,6 +1,8 @@
 import '../models/question.dart';
 import 'question_source.dart';
 
+/// 20 built-in questions. Used before the API source existed, and handy
+/// for quick manual testing.
 class SampleQuestionSource implements QuestionSource {
   @override
   Future<List<Question>> getQuestions({

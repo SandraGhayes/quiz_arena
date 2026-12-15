@@ -34,7 +34,7 @@ class PendingScoreStore {
           summary.totalQuestions,
           summary.timeMs,
           summary.bestStreak,
-          now,
+          summary.playedAt?.millisecondsSinceEpoch ?? now,
         ],
       );
       await txn.rawInsert(
@@ -50,7 +50,9 @@ class PendingScoreStore {
     List<Map<String, Object?>> rows = await db.rawQuery(
       'SELECT m.*, p.uid AS pending_uid FROM pending_scores p '
       'JOIN matches m ON m.id = p.match_id '
+      'WHERE m.mode = ? '
       'ORDER BY p.created_at',
+      [soloMode],
     );
     return rows.map(_toSummary).toList();
   }
@@ -92,6 +94,7 @@ class PendingScoreStore {
       totalQuestions: row['total_questions'] as int,
       timeMs: row['time_ms'] as int,
       bestStreak: row['best_streak'] as int,
+      playedAt: DateTime.fromMillisecondsSinceEpoch(row['played_at'] as int),
     );
   }
 }

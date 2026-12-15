@@ -4,23 +4,30 @@ import 'package:provider/provider.dart';
 import '../../models/leaderboard.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/leaderboard_provider.dart';
+import '../user_account/sign_up.dart';
 
+/// All-time and weekly rankings, top 50, with the player's own rank always
+/// shown at the top. Pull down to refresh.
 class LeaderboardScreen extends StatelessWidget {
   const LeaderboardScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    String uid = context.read<AuthViewModel>().currentUser!.uid;
+    AuthViewModel auth = context.watch<AuthViewModel>();
+    String uid = auth.currentUser!.uid;
 
     return ChangeNotifierProvider(
+      key: ValueKey(uid),
       create: (context) => LeaderboardProvider(uid),
-      child: const _LeaderboardView(),
+      child: _LeaderboardView(isGuest: auth.isGuest),
     );
   }
 }
 
 class _LeaderboardView extends StatelessWidget {
-  const _LeaderboardView();
+  final bool isGuest;
+
+  const _LeaderboardView({required this.isGuest});
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +74,7 @@ class _LeaderboardView extends StatelessWidget {
         _LeaderboardTab(
           leaderboard: provider.global!,
           uid: provider.uid,
+          isGuest: isGuest,
           subtitle: 'Total points',
           noRankText: 'No points yet',
           onRefresh: provider.load,
@@ -74,8 +82,9 @@ class _LeaderboardView extends StatelessWidget {
         _LeaderboardTab(
           leaderboard: provider.weekly!,
           uid: provider.uid,
-          subtitle: 'Week ${provider.weekKey}',
-          noRankText: 'No points yet this week',
+          isGuest: isGuest,
+          subtitle: 'Best game in week ${provider.weekKey}',
+          noRankText: 'No games yet this week',
           onRefresh: provider.load,
         ),
       ],
@@ -86,6 +95,7 @@ class _LeaderboardView extends StatelessWidget {
 class _LeaderboardTab extends StatelessWidget {
   final Leaderboard leaderboard;
   final String uid;
+  final bool isGuest;
   final String subtitle;
   final String noRankText;
   final Future<void> Function() onRefresh;
@@ -93,6 +103,7 @@ class _LeaderboardTab extends StatelessWidget {
   const _LeaderboardTab({
     required this.leaderboard,
     required this.uid,
+    required this.isGuest,
     required this.subtitle,
     required this.noRankText,
     required this.onRefresh,
@@ -119,6 +130,29 @@ class _LeaderboardTab extends StatelessWidget {
   }
 
   Widget _buildMyRank(BuildContext context) {
+    if (isGuest) {
+      return Card(
+        margin: const EdgeInsets.all(16),
+        color: Theme.of(context).colorScheme.primaryContainer,
+        child: ListTile(
+          leading: const Icon(Icons.person_outline),
+          title: const Text("Guests aren't ranked"),
+          subtitle: const Text('Create an account to get on the leaderboards'),
+          trailing: TextButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) =>
+                      const SignUpScreen(isGuestUpgrade: true),
+                ),
+              );
+            },
+            child: const Text('Sign up'),
+          ),
+        ),
+      );
+    }
+
     String rankText = leaderboard.myRank == null
         ? noRankText
         : 'Your rank: #${leaderboard.myRank}';
@@ -145,35 +179,31 @@ class _LeaderboardTab extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         children: const [
           SizedBox(height: 48),
-          Center(child: Text('No scores yet. Play a challenge!')),
+          Center(child: Text('No scores yet. Play a solo game or a challenge!')),
         ],
       );
     }
 
-    List<int> ranks = [];
-    for (int i = 0; i < entries.length; i++) {
-      if (i > 0 && entries[i].points == entries[i - 1].points) {
-        ranks.add(ranks[i - 1]);
-      } else {
-        ranks.add(i + 1);
-      }
-    }
+    List<int> ranks = Leaderboard.sharedRanks(
+      entries.map((entry) => entry.points).toList(),
+    );
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       itemCount: entries.length,
       itemBuilder: (context, index) {
+        TextTheme textTheme = Theme.of(context).textTheme;
+        ColorScheme colors = Theme.of(context).colorScheme;
         LeaderboardEntry entry = entries[index];
         bool isMe = entry.uid == uid;
         return Card(
+          color: isMe ? colors.secondaryContainer : null,
           child: ListTile(
             leading: CircleAvatar(child: Text('${ranks[index]}')),
             title: Text(
               isMe ? '${entry.nickname} (you)' : entry.nickname,
-              style: TextStyle(
-                fontWeight: isMe ? FontWeight.bold : FontWeight.normal,
-              ),
+              style: isMe ? textTheme.titleMedium : textTheme.bodyLarge,
             ),
             trailing: Text('${entry.points} pts'),
           ),
