@@ -4,12 +4,17 @@ import 'package:provider/provider.dart';
 import '../../models/leaderboard.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/leaderboard_provider.dart';
+import '../../services/leaderboard_service.dart';
 import '../user_account/sign_up.dart';
 
 /// All-time and weekly rankings, top 50, with the player's own rank always
 /// shown at the top. Pull down to refresh.
 class LeaderboardScreen extends StatelessWidget {
-  const LeaderboardScreen({super.key});
+  /// Tests pass a fake service here. The app leaves it null, so the
+  /// provider uses the real Firestore one.
+  final LeaderboardService? service;
+
+  const LeaderboardScreen({super.key, this.service});
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +23,7 @@ class LeaderboardScreen extends StatelessWidget {
 
     return ChangeNotifierProvider(
       key: ValueKey(uid),
-      create: (context) => LeaderboardProvider(uid),
+      create: (context) => LeaderboardProvider(uid, service: service),
       child: _LeaderboardView(isGuest: auth.isGuest),
     );
   }
