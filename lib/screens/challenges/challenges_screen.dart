@@ -57,14 +57,44 @@ class ChallengesScreen extends StatelessWidget {
     if (provider.challenges == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    return TabBarView(
+    return Column(
       children: [
-        _buildList(context, provider, provider.yourTurn,
-            'Nothing to play right now.'),
-        _buildList(context, provider, provider.waiting,
-            'No challenges waiting on friends.'),
-        _buildList(context, provider, provider.finished,
-            'No finished challenges yet.'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: SegmentedButton<ChallengeFilter>(
+            segments: const [
+              ButtonSegment(
+                value: ChallengeFilter.all,
+                label: Text('All'),
+              ),
+              ButtonSegment(
+                value: ChallengeFilter.sent,
+                icon: Icon(Icons.call_made),
+                label: Text('Sent'),
+              ),
+              ButtonSegment(
+                value: ChallengeFilter.received,
+                icon: Icon(Icons.call_received),
+                label: Text('Received'),
+              ),
+            ],
+            selected: {provider.filter},
+            onSelectionChanged: (selection) =>
+                provider.setFilter(selection.first),
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            children: [
+              _buildList(context, provider, provider.yourTurn,
+                  'Nothing to play right now.'),
+              _buildList(context, provider, provider.waiting,
+                  'No challenges waiting on friends.'),
+              _buildList(context, provider, provider.finished,
+                  'No finished challenges yet.'),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -86,11 +116,16 @@ class ChallengesScreen extends StatelessWidget {
           itemCount: challenges.length,
           itemBuilder: (context, index) {
             Challenge challenge = challenges[index];
+            String direction = challenge.isSentBy(provider.uid)
+                ? 'Sent by you'
+                : 'Received';
             return Card(
               child: ListTile(
                 leading: Icon(_iconFor(challenge, provider)),
                 title: Text('vs ${challenge.opponentNickname(provider.uid)}'),
-                subtitle: Text(provider.statusText(challenge)),
+                subtitle: Text(
+                  '$direction · ${provider.statusText(challenge)}',
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _openChallenge(context, challenge.id),
               ),

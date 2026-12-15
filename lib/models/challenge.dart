@@ -148,6 +148,9 @@ class Challenge {
 
   bool hasStarted(String uid) => startedBy.contains(uid);
 
+  /// True for challenges [uid] sent, false for ones they received.
+  bool isSentBy(String uid) => fromUid == uid;
+
   /// The player pressed Start but no score ever arrived (for example the
   /// app was closed on another phone). They have to send a forfeit.
   bool leftUnfinished(String uid) {

@@ -13,6 +13,9 @@ import '../services/score_sync.dart';
 import '../services/user_service.dart';
 import 'challenge_game.dart';
 
+/// Which challenges the list shows.
+enum ChallengeFilter { all, sent, received }
+
 /// The view-model behind every challenge screen. Created in main.dart once
 /// the player is logged in.
 ///
@@ -30,6 +33,7 @@ class ChallengesProvider extends ChangeNotifier {
 
   List<Challenge>? challenges;
   bool hasError = false;
+  ChallengeFilter filter = ChallengeFilter.all;
 
   /// Challenges this player has a saved attempt for that is not uploaded
   /// yet. They can't be played again.
@@ -114,8 +118,25 @@ class ChallengesProvider extends ChangeNotifier {
     return challenge.statusText(uid);
   }
 
+  void setFilter(ChallengeFilter newFilter) {
+    filter = newFilter;
+    _update();
+  }
+
+  /// The challenges that match the sent / received filter.
+  List<Challenge> get _shown {
+    List<Challenge> all = challenges ?? [];
+    if (filter == ChallengeFilter.sent) {
+      return all.where((challenge) => challenge.isSentBy(uid)).toList();
+    }
+    if (filter == ChallengeFilter.received) {
+      return all.where((challenge) => !challenge.isSentBy(uid)).toList();
+    }
+    return all;
+  }
+
   List<Challenge> get yourTurn {
-    return (challenges ?? [])
+    return _shown
         .where((challenge) =>
             !challenge.isCompleted &&
             !challenge.isDeclined &&
@@ -126,7 +147,7 @@ class ChallengesProvider extends ChangeNotifier {
   }
 
   List<Challenge> get waiting {
-    return (challenges ?? [])
+    return _shown
         .where((challenge) =>
             !challenge.isCompleted &&
             !challenge.isDeclined &&
@@ -137,7 +158,7 @@ class ChallengesProvider extends ChangeNotifier {
   }
 
   List<Challenge> get finished {
-    return (challenges ?? [])
+    return _shown
         .where((challenge) => challenge.isCompleted || challenge.isDeclined)
         .toList();
   }
