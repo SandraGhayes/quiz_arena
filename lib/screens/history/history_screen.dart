@@ -5,6 +5,7 @@ import '../../models/game_result.dart';
 import '../../models/player_stats.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/history_provider.dart';
+import '../widgets/guest_notice.dart';
 import 'accuracy_charts.dart';
 
 class HistoryScreen extends StatelessWidget {
@@ -12,7 +13,18 @@ class HistoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String uid = context.read<AuthViewModel>().currentUser!.uid;
+    AuthViewModel auth = context.watch<AuthViewModel>();
+    if (auth.isGuest) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('History & Stats')),
+        body: const GuestNotice(
+          icon: Icons.history,
+          message: "Guest games aren't saved. Create a free account to "
+              'keep your match history and see your accuracy charts.',
+        ),
+      );
+    }
+    String uid = auth.currentUser!.uid;
 
     return ChangeNotifierProvider(
       create: (context) => HistoryProvider(uid),

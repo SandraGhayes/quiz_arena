@@ -4,23 +4,28 @@ import 'package:provider/provider.dart';
 import '../../models/leaderboard.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/leaderboard_provider.dart';
+import '../user_account/sign_up.dart';
 
 class LeaderboardScreen extends StatelessWidget {
   const LeaderboardScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    String uid = context.read<AuthViewModel>().currentUser!.uid;
+    AuthViewModel auth = context.watch<AuthViewModel>();
+    String uid = auth.currentUser!.uid;
 
     return ChangeNotifierProvider(
+      key: ValueKey(uid),
       create: (context) => LeaderboardProvider(uid),
-      child: const _LeaderboardView(),
+      child: _LeaderboardView(isGuest: auth.isGuest),
     );
   }
 }
 
 class _LeaderboardView extends StatelessWidget {
-  const _LeaderboardView();
+  final bool isGuest;
+
+  const _LeaderboardView({required this.isGuest});
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +72,7 @@ class _LeaderboardView extends StatelessWidget {
         _LeaderboardTab(
           leaderboard: provider.global!,
           uid: provider.uid,
+          isGuest: isGuest,
           subtitle: 'Total points',
           noRankText: 'No points yet',
           onRefresh: provider.load,
@@ -74,6 +80,7 @@ class _LeaderboardView extends StatelessWidget {
         _LeaderboardTab(
           leaderboard: provider.weekly!,
           uid: provider.uid,
+          isGuest: isGuest,
           subtitle: 'Best game in week ${provider.weekKey}',
           noRankText: 'No games yet this week',
           onRefresh: provider.load,
@@ -86,6 +93,7 @@ class _LeaderboardView extends StatelessWidget {
 class _LeaderboardTab extends StatelessWidget {
   final Leaderboard leaderboard;
   final String uid;
+  final bool isGuest;
   final String subtitle;
   final String noRankText;
   final Future<void> Function() onRefresh;
@@ -93,6 +101,7 @@ class _LeaderboardTab extends StatelessWidget {
   const _LeaderboardTab({
     required this.leaderboard,
     required this.uid,
+    required this.isGuest,
     required this.subtitle,
     required this.noRankText,
     required this.onRefresh,
@@ -119,6 +128,29 @@ class _LeaderboardTab extends StatelessWidget {
   }
 
   Widget _buildMyRank(BuildContext context) {
+    if (isGuest) {
+      return Card(
+        margin: const EdgeInsets.all(16),
+        color: Theme.of(context).colorScheme.primaryContainer,
+        child: ListTile(
+          leading: const Icon(Icons.person_outline),
+          title: const Text("Guests aren't ranked"),
+          subtitle: const Text('Create an account to get on the leaderboards'),
+          trailing: TextButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) =>
+                      const SignUpScreen(isGuestUpgrade: true),
+                ),
+              );
+            },
+            child: const Text('Sign up'),
+          ),
+        ),
+      );
+    }
+
     String rankText = leaderboard.myRank == null
         ? noRankText
         : 'Your rank: #${leaderboard.myRank}';

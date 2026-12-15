@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/challenge.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/challenges_provider.dart';
+import '../widgets/guest_notice.dart';
 import 'challenge_details_screen.dart';
 import 'new_challenge_screen.dart';
 
@@ -25,6 +27,18 @@ class ChallengesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<AuthViewModel>().isGuest) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Friend Challenges')),
+        body: const GuestNotice(
+          icon: Icons.sports_kabaddi,
+          message: 'Friends find you by your nickname, and guests '
+              "don't have one. Create a free account to send and "
+              'receive challenges.',
+        ),
+      );
+    }
+
     ChallengesProvider provider = context.watch<ChallengesProvider>();
 
     return DefaultTabController(

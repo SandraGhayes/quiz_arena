@@ -77,6 +77,13 @@ class LeaderboardService {
 
     DocumentSnapshot<Map<String, dynamic>> me =
         await _db.collection('users').doc(uid).get();
+    if (!me.exists) {
+      return Leaderboard(
+        entries: _toEntries(top, 'totalPoints'),
+        myPoints: 0,
+        myRank: null,
+      );
+    }
     int myPoints = (me.data()?['totalPoints'] ?? 0) as int;
 
     AggregateQuerySnapshot higher = await _db
