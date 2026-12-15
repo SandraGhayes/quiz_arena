@@ -7,13 +7,18 @@ import '../../providers/auth_provider.dart';
 import '../../providers/history_provider.dart';
 import '../../services/local_database.dart';
 import '../../services/local_match_history.dart';
+import '../../services/result_service.dart';
 import '../widgets/guest_notice.dart';
 import 'accuracy_charts.dart';
 
 /// Match history and statistics (accuracy charts, wins and losses, best
 /// streak, accuracy per category).
 class HistoryScreen extends StatelessWidget {
-  const HistoryScreen({super.key});
+  /// Tests pass a fake service here. The app leaves it null, so the
+  /// provider uses the real Firestore one.
+  final ResultService? service;
+
+  const HistoryScreen({super.key, this.service});
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +43,7 @@ class HistoryScreen extends StatelessWidget {
       key: ValueKey(uid),
       create: (context) => HistoryProvider(
         uid,
+        service: service,
         local: localDatabase == null
             ? null
             : LocalMatchHistory(() => localDatabase.database),
