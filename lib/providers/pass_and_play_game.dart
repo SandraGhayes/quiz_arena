@@ -6,8 +6,14 @@ import '../services/question_source.dart';
 import '../services/question_timer.dart';
 import '../services/score_calculator.dart';
 
+/// loading -> handoff -> playing -> handoff (next player) -> ... -> finished.
+/// error is used when the questions can't be loaded.
 enum GamePhase { loading, error, handoff, playing, finished }
 
+/// The view-model for a pass-and-play match: 2-4 players on one phone,
+/// each answering the same questions on their own turn.
+/// Scores are not saved anywhere and never go on the leaderboards, because
+/// we can't tell who is holding the phone.
 class PassAndPlayGame extends ChangeNotifier {
   static const int timeLimitSeconds = 20;
   static const Duration feedbackTime = Duration(milliseconds: 900);
@@ -49,6 +55,7 @@ class PassAndPlayGame extends ChangeNotifier {
 
   bool get isLastPlayer => currentPlayerIndex == players.length - 1;
 
+  /// Players from first to last place (points, then faster total time).
   List<Player> get rankedPlayers {
     List<Player> sorted = List.of(players);
     sorted.sort((a, b) => ScoreCalculator.compareResults(
@@ -56,6 +63,7 @@ class PassAndPlayGame extends ChangeNotifier {
     return sorted;
   }
 
+  /// More than one winner means a tie.
   List<Player> get winners {
     Player best = rankedPlayers.first;
     return players
@@ -102,6 +110,7 @@ class PassAndPlayGame extends ChangeNotifier {
     timer.start(onTick: _update, onTimeUp: () => chooseAnswer(null));
   }
 
+  /// [answer] is null when the time ran out.
   void chooseAnswer(String? answer) {
     if (phase != GamePhase.playing || answered) {
       return;

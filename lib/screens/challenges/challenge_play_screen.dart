@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../providers/challenge_game.dart';
 import '../pass_and_play/question_view.dart';
 
+/// Plays one challenge with the shared QuestionView. The player gets one
+/// try: leaving in the middle sends the score so far.
 class ChallengePlayScreen extends StatelessWidget {
   const ChallengePlayScreen({super.key});
 

@@ -6,6 +6,8 @@ import '../../providers/auth_provider.dart';
 import '../../providers/leaderboard_provider.dart';
 import '../user_account/sign_up.dart';
 
+/// All-time and weekly rankings, top 50, with the player's own rank always
+/// shown at the top. Pull down to refresh.
 class LeaderboardScreen extends StatelessWidget {
   const LeaderboardScreen({super.key});
 

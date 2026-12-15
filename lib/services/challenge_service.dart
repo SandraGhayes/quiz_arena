@@ -6,6 +6,7 @@ import '../models/question.dart';
 import 'leaderboard_service.dart';
 import 'user_service.dart';
 
+/// A challenge problem with a message that can be shown to the player.
 class ChallengeException implements Exception {
   final String message;
 
@@ -15,6 +16,12 @@ class ChallengeException implements Exception {
   String toString() => message;
 }
 
+/// Reads and writes friend challenges in Firestore.
+///
+/// challenges/{id} holds both players, the status, the stored questions
+/// and each player's score. Every player also gets a result document
+/// results/{challengeId}_{uid}; the fixed id means a retried upload can
+/// never create a second result.
 class ChallengeService {
   final FirebaseFirestore _db;
   final LeaderboardService _leaderboard;
@@ -31,6 +38,8 @@ class ChallengeService {
     return _db.collection('results').doc('${challengeId}_$uid');
   }
 
+  /// Saves a new pending challenge with the questions already in it, so
+  /// both players get exactly the same questions.
   Future<String> createChallenge({
     required UserProfile from,
     required UserProfile to,
@@ -56,6 +65,7 @@ class ChallengeService {
     return ref.id;
   }
 
+  /// Live list of every challenge [uid] sent or received, newest first.
   Stream<List<Challenge>> watchMyChallenges(String uid) {
     return _challenges
         .where('players', arrayContains: uid)
@@ -119,6 +129,10 @@ class ChallengeService {
     });
   }
 
+  /// Saves [uid]'s score in one transaction. A second score from the same
+  /// player is ignored, so a challenge only counts once. When this is the
+  /// second score, the same transaction picks the winner, marks the
+  /// challenge completed and adds both players' points to the leaderboards.
   Future<void> submitScore({
     required String challengeId,
     required String uid,

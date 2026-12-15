@@ -8,6 +8,8 @@ import '../widgets/guest_notice.dart';
 import 'challenge_details_screen.dart';
 import 'new_challenge_screen.dart';
 
+/// Friend challenges in three tabs (your turn, waiting, finished), with a
+/// sent / received filter and a button to send a new challenge.
 class ChallengesScreen extends StatelessWidget {
   const ChallengesScreen({super.key});
 

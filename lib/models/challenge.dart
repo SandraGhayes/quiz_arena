@@ -4,6 +4,7 @@ import '../services/score_calculator.dart';
 import 'game_result.dart';
 import 'question.dart';
 
+/// One player's submitted score in a challenge.
 class ChallengeScore {
   final int points;
   final int correct;
@@ -24,6 +25,8 @@ class ChallengeScore {
   }
 }
 
+/// A friend challenge as stored in challenges/{id}.
+/// Status goes pending -> accepted -> completed, or pending -> declined.
 class Challenge {
   static const String pending = 'pending';
   static const String accepted = 'accepted';
@@ -157,6 +160,8 @@ class Challenge {
     return hasStarted(uid) && !hasSubmitted(uid) && !isCompleted && !isDeclined;
   }
 
+  /// The sender can play straight away; the friend after accepting.
+  /// Nobody can play twice.
   bool canPlay(String uid) {
     if (hasSubmitted(uid) || hasStarted(uid)) {
       return false;
@@ -169,6 +174,7 @@ class Challenge {
 
   bool canRespond(String uid) => uid == toUid && status == pending;
 
+  /// Short status line for the challenge list, from [uid]'s point of view.
   String statusText(String uid) {
     String opponent = opponentNickname(uid);
     if (isDeclined) {

@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/game_result.dart';
 import 'leaderboard_service.dart';
 
+/// Match history in Firestore (the results collection).
 class ResultService {
   final FirebaseFirestore _db;
   final LeaderboardService _leaderboard;
@@ -13,6 +14,7 @@ class ResultService {
 
   String newGameId() => _db.collection('results').doc().id;
 
+  /// Every result of [uid], newest first.
   Future<List<GameResult>> getMyResults(String uid) async {
     QuerySnapshot<Map<String, dynamic>> snapshot = await _db
         .collection('results')
@@ -22,6 +24,10 @@ class ResultService {
     return snapshot.docs.map((doc) => GameResult.fromDoc(doc)).toList();
   }
 
+  /// Saves a solo game and adds its points to the leaderboards in one
+  /// transaction. The result id is fixed ({gameId}_{uid}) and the
+  /// transaction stops if it already exists, so an offline score that is
+  /// uploaded twice only counts once.
   Future<void> saveSoloResult({
     required String gameId,
     required String uid,

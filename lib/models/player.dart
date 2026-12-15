@@ -1,3 +1,4 @@
+/// One answer given by a player. [answer] is null when the time ran out.
 class PlayerAnswer {
   final String? answer;
   final bool isCorrect;
@@ -15,6 +16,8 @@ class PlayerAnswer {
   });
 }
 
+/// A player in a game, with their running score, number correct, total
+/// answer time and streaks. Used by pass-and-play, challenges and solo.
 class Player {
   final String name;
   final List<PlayerAnswer> answers = [];

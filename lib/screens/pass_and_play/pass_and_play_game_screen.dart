@@ -6,6 +6,8 @@ import 'handoff_view.dart';
 import 'question_view.dart';
 import 'results_view.dart';
 
+/// Shows the right view for the current phase of the PassAndPlayGame.
+/// Pressing back during a match asks before quitting.
 class PassAndPlayGameScreen extends StatelessWidget {
   const PassAndPlayGameScreen({super.key});
 

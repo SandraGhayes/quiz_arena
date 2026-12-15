@@ -5,6 +5,9 @@ import '../../models/challenge.dart';
 import '../../providers/challenges_provider.dart';
 import 'challenge_play_screen.dart';
 
+/// One challenge: both scores, the winner when it's finished, and the
+/// buttons to accept, decline or play. The opponent's score stays hidden
+/// until you have played.
 class ChallengeDetailsScreen extends StatefulWidget {
   final String challengeId;
 

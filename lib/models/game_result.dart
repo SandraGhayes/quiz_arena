@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// One game in the match history (a solo game or a challenge).
 class GameResult {
   static const String solo = 'solo';
   static const String challenge = 'challenge';

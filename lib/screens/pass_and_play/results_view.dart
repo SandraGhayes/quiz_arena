@@ -4,6 +4,8 @@ import '../../models/player.dart';
 import '../../models/question.dart';
 import '../../providers/pass_and_play_game.dart';
 
+/// End of a pass-and-play match: the winner (or a tie), the standings with
+/// shared ranks, and every player's answer to every question.
 class ResultsView extends StatelessWidget {
   final PassAndPlayGame game;
   final VoidCallback onPlayAgain;

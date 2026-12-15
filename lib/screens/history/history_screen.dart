@@ -10,6 +10,8 @@ import '../../services/local_match_history.dart';
 import '../widgets/guest_notice.dart';
 import 'accuracy_charts.dart';
 
+/// Match history and statistics (accuracy charts, wins and losses, best
+/// streak, accuracy per category).
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
 

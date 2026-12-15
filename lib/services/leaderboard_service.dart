@@ -2,6 +2,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/leaderboard.dart';
 
+/// Global and weekly leaderboards.
+///
+/// Global: users/{uid}.totalPoints, the sum of every game.
+/// Weekly: leaderboards/{week}/entries/{uid}, the best single game of that
+/// week. A new week has no entries, so it starts empty by itself.
 class LeaderboardService {
   static const int topCount = 50;
 
@@ -10,6 +15,7 @@ class LeaderboardService {
   LeaderboardService({FirebaseFirestore? db})
       : _db = db ?? FirebaseFirestore.instance;
 
+  /// ISO week of [date], for example 2026-W51.
   static String weekKey(DateTime date) {
     DateTime day = DateTime.utc(date.year, date.month, date.day);
     DateTime thursday = day.add(Duration(days: 4 - day.weekday));
@@ -68,6 +74,8 @@ class LeaderboardService {
     }
   }
 
+  /// Top players by total points. The player's rank is the number of
+  /// players with more points, plus one.
   Future<Leaderboard> getGlobal(String uid) async {
     QuerySnapshot<Map<String, dynamic>> top = await _db
         .collection('users')
@@ -99,6 +107,7 @@ class LeaderboardService {
     );
   }
 
+  /// Top players by their best game this week.
   Future<Leaderboard> getWeekly(String uid) async {
     CollectionReference<Map<String, dynamic>> entries =
         _weekEntries(currentWeekKey());

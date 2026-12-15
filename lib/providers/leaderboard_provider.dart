@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/leaderboard.dart';
 import '../services/leaderboard_service.dart';
 
+/// The view-model for the Leaderboards screen (all time and this week).
 class LeaderboardProvider extends ChangeNotifier {
   final String uid;
   final LeaderboardService _service;
