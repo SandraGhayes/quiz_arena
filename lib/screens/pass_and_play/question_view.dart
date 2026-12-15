@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../models/question.dart';
 
+/// One question for pass-and-play and friend challenges.
+///
+/// It only shows what the game provider gives it, so rotating the screen
+/// never resets the timer or the answer. After answering, only the chosen
+/// answer is coloured: the correct one stays hidden until the results, so
+/// the next player on the same phone can't see it.
 class QuestionView extends StatelessWidget {
   final String playerName;
   final Question question;
@@ -9,6 +15,7 @@ class QuestionView extends StatelessWidget {
   final int totalQuestions;
   final int timeLimitSeconds;
   final int secondsLeft;
+  final int score;
   final bool answered;
   final String? selectedAnswer;
   final void Function(String answer) onAnswer;
@@ -21,6 +28,7 @@ class QuestionView extends StatelessWidget {
     required this.totalQuestions,
     required this.timeLimitSeconds,
     required this.secondsLeft,
+    required this.score,
     required this.answered,
     required this.selectedAnswer,
     required this.onAnswer,
@@ -36,16 +44,19 @@ class QuestionView extends StatelessWidget {
     return 'Wrong!';
   }
 
-  ButtonStyle? _answerStyle(BuildContext context, String answer) {
+  ButtonStyle? _answerStyle(ColorScheme colors, String answer) {
     if (!answered || answer != selectedAnswer) {
       return null;
     }
-    Color color = question.isCorrect(answer)
-        ? Colors.green.shade600
-        : Theme.of(context).colorScheme.error;
+    if (question.isCorrect(answer)) {
+      return FilledButton.styleFrom(
+        backgroundColor: colors.primaryContainer,
+        foregroundColor: colors.onPrimaryContainer,
+      );
+    }
     return FilledButton.styleFrom(
-      backgroundColor: color,
-      foregroundColor: Colors.white,
+      backgroundColor: colors.errorContainer,
+      foregroundColor: colors.onErrorContainer,
     );
   }
 
@@ -69,11 +80,13 @@ class QuestionView extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text(
-                'Question $questionNumber of $totalQuestions',
-                style: textTheme.titleSmall,
-              ),
+              Text('$score pts', style: textTheme.titleSmall),
             ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Question $questionNumber of $totalQuestions',
+            style: textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
           Row(
@@ -114,25 +127,8 @@ class QuestionView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          IgnorePointer(
-            ignoring: answered,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: question.answers.map((answer) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: FilledButton.tonal(
-                    style: _answerStyle(context, answer),
-                    onPressed: () => onAnswer(answer),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text(answer, textAlign: TextAlign.center),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
+          IgnorePointer(ignoring: answered, child: _buildAnswers(context)),
+          const SizedBox(height: 12),
           if (answered)
             Text(
               _feedbackText(),
@@ -143,6 +139,47 @@ class QuestionView extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+
+  /// One column on phones; a 2x2 grid in landscape or on wide screens.
+  Widget _buildAnswers(BuildContext context) {
+    ColorScheme colors = Theme.of(context).colorScheme;
+    bool useGrid =
+        MediaQuery.orientationOf(context) == Orientation.landscape ||
+        MediaQuery.sizeOf(context).width >= 600;
+
+    List<Widget> buttons = [
+      for (String answer in question.answers)
+        FilledButton.tonal(
+          style: _answerStyle(colors, answer),
+          onPressed: () => onAnswer(answer),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Text(answer, textAlign: TextAlign.center),
+          ),
+        ),
+    ];
+
+    if (useGrid) {
+      return GridView.count(
+        key: const ValueKey('answerGrid'),
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 4,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        children: buttons,
+      );
+    }
+    return Column(
+      key: const ValueKey('answerColumn'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (Widget button in buttons)
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: button),
+      ],
     );
   }
 }

@@ -78,6 +78,7 @@ class ChallengePlayScreen extends StatelessWidget {
           totalQuestions: game.questions.length,
           timeLimitSeconds: ChallengeGame.timeLimitSeconds,
           secondsLeft: game.secondsLeft,
+          score: game.player.score,
           answered: game.answered,
           selectedAnswer: game.selectedAnswer,
           onAnswer: game.chooseAnswer,
