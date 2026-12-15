@@ -5,6 +5,8 @@ import '../../models/game_result.dart';
 import '../../models/player_stats.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/history_provider.dart';
+import '../../services/local_database.dart';
+import '../../services/local_match_history.dart';
 import '../widgets/guest_notice.dart';
 import 'accuracy_charts.dart';
 
@@ -25,9 +27,19 @@ class HistoryScreen extends StatelessWidget {
       );
     }
     String uid = auth.currentUser!.uid;
+    LocalDatabase? localDatabase = Provider.of<LocalDatabase?>(
+      context,
+      listen: false,
+    );
 
     return ChangeNotifierProvider(
-      create: (context) => HistoryProvider(uid),
+      key: ValueKey(uid),
+      create: (context) => HistoryProvider(
+        uid,
+        local: localDatabase == null
+            ? null
+            : LocalMatchHistory(() => localDatabase.database),
+      ),
       child: const _HistoryView(),
     );
   }
@@ -76,10 +88,29 @@ class _HistoryView extends StatelessWidget {
     if (provider.results == null || provider.stats == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    return TabBarView(
+    return Column(
       children: [
-        _HistoryList(results: provider.results!),
-        _StatsView(stats: provider.stats!),
+        if (provider.isOffline)
+          MaterialBanner(
+            leading: const Icon(Icons.cloud_off),
+            content: const Text(
+              "You're offline. Showing the games saved on this phone.",
+            ),
+            actions: [
+              TextButton(
+                onPressed: provider.load,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        Expanded(
+          child: TabBarView(
+            children: [
+              _HistoryList(results: provider.results!),
+              _StatsView(stats: provider.stats!),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -99,6 +130,9 @@ class _HistoryList extends StatelessWidget {
   }
 
   IconData _iconFor(GameResult result) {
+    if (result.waitingToUpload) {
+      return Icons.cloud_upload;
+    }
     if (!result.isChallenge) {
       return Icons.person;
     }

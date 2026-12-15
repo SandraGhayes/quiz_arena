@@ -25,7 +25,11 @@ class GameResult {
   final String? opponentNickname;
   final DateTime? createdAt;
 
+  /// True for a game read from the phone that hasn't reached Firestore yet.
+  final bool waitingToUpload;
+
   GameResult({
+    this.waitingToUpload = false,
     required this.id,
     required this.mode,
     required this.category,
@@ -66,6 +70,9 @@ class GameResult {
   bool get isChallenge => mode == challenge;
 
   String get resultText {
+    if (waitingToUpload) {
+      return isChallenge ? 'Challenge, waiting to upload' : 'Waiting to upload';
+    }
     if (!isChallenge) {
       return 'Solo game';
     }
