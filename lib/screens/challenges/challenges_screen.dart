@@ -88,9 +88,9 @@ class ChallengesScreen extends StatelessWidget {
             Challenge challenge = challenges[index];
             return Card(
               child: ListTile(
-                leading: Icon(_iconFor(challenge, provider.uid)),
+                leading: Icon(_iconFor(challenge, provider)),
                 title: Text('vs ${challenge.opponentNickname(provider.uid)}'),
-                subtitle: Text(challenge.statusText(provider.uid)),
+                subtitle: Text(provider.statusText(challenge)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _openChallenge(context, challenge.id),
               ),
@@ -101,7 +101,7 @@ class ChallengesScreen extends StatelessWidget {
     );
   }
 
-  IconData _iconFor(Challenge challenge, String uid) {
+  IconData _iconFor(Challenge challenge, ChallengesProvider provider) {
     if (challenge.isDeclined) {
       return Icons.block;
     }
@@ -109,14 +109,17 @@ class ChallengesScreen extends StatelessWidget {
       if (challenge.isTie) {
         return Icons.handshake;
       }
-      return challenge.winnerUid == uid
+      return challenge.winnerUid == provider.uid
           ? Icons.emoji_events
           : Icons.flag;
     }
-    if (challenge.canRespond(uid)) {
+    if (provider.hasPendingAttempt(challenge)) {
+      return Icons.cloud_upload;
+    }
+    if (provider.canRespond(challenge)) {
       return Icons.mail;
     }
-    if (challenge.canPlay(uid)) {
+    if (provider.canPlay(challenge)) {
       return Icons.play_circle;
     }
     return Icons.hourglass_empty;

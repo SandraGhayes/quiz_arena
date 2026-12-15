@@ -78,11 +78,17 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     if (challenge == null) {
       return const Center(child: Text('This challenge no longer exists.'));
     }
-    return _buildDetails(context, challenge, provider.uid);
+    return _buildDetails(context, challenge, provider);
   }
 
-  Widget _buildDetails(BuildContext context, Challenge challenge, String uid) {
+  Widget _buildDetails(
+    BuildContext context,
+    Challenge challenge,
+    ChallengesProvider provider,
+  ) {
     TextTheme textTheme = Theme.of(context).textTheme;
+    String uid = provider.uid;
+    bool savedOnPhone = provider.hasPendingAttempt(challenge);
     String opponentUid = challenge.opponentUid(uid);
     String opponent = challenge.opponentNickname(uid);
 
@@ -111,12 +117,18 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
             _buildResultBanner(context, challenge, uid),
           if (!challenge.isCompleted)
             Text(
-              challenge.statusText(uid),
+              provider.statusText(challenge),
               textAlign: TextAlign.center,
               style: textTheme.titleMedium,
             ),
           const SizedBox(height: 24),
-          _buildScoreCard(context, 'You', challenge.scores[uid], true),
+          _buildScoreCard(
+            context,
+            'You',
+            challenge.scores[uid],
+            true,
+            savedOnPhone: savedOnPhone,
+          ),
           _buildScoreCard(
             context,
             opponent,
@@ -124,7 +136,15 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
             challenge.hasSubmitted(uid) || challenge.isCompleted,
           ),
           const SizedBox(height: 24),
-          if (challenge.canRespond(uid)) ...[
+          if (savedOnPhone) ...[
+            OutlinedButton.icon(
+              onPressed: provider.syncPending,
+              icon: const Icon(Icons.cloud_upload),
+              label: const Text('Send my score now'),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (provider.canRespond(challenge)) ...[
             FilledButton.icon(
               onPressed: _busy ? null : () => _respond(true),
               icon: const Icon(Icons.check),
@@ -137,7 +157,7 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
               label: const Text('Decline'),
             ),
           ],
-          if (challenge.canPlay(uid))
+          if (provider.canPlay(challenge))
             FilledButton.icon(
               onPressed: () => _play(challenge),
               icon: const Icon(Icons.play_arrow),
@@ -189,11 +209,14 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     BuildContext context,
     String name,
     ChallengeScore? score,
-    bool showScore,
-  ) {
+    bool showScore, {
+    bool savedOnPhone = false,
+  }) {
     String subtitle;
     String trailing = '';
-    if (score == null) {
+    if (score == null && savedOnPhone) {
+      subtitle = 'Played, waiting to upload';
+    } else if (score == null) {
       subtitle = 'Not played yet';
     } else if (!showScore) {
       subtitle = 'Played, play yours to see the score';

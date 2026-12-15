@@ -50,7 +50,9 @@ class PendingScoreStore {
     List<Map<String, Object?>> rows = await db.rawQuery(
       'SELECT m.*, p.uid AS pending_uid FROM pending_scores p '
       'JOIN matches m ON m.id = p.match_id '
+      'WHERE m.mode = ? '
       'ORDER BY p.created_at',
+      [soloMode],
     );
     return rows.map(_toSummary).toList();
   }

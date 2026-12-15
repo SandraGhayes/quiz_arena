@@ -34,6 +34,7 @@ class ChallengePlayScreen extends StatelessWidget {
     ChallengeGame game = context.watch<ChallengeGame>();
     bool canLeave = game.phase == ChallengePhase.ready ||
         game.phase == ChallengePhase.submitted ||
+        game.phase == ChallengePhase.savedOffline ||
         game.phase == ChallengePhase.error;
 
     return PopScope(
@@ -94,6 +95,8 @@ class ChallengePlayScreen extends StatelessWidget {
         );
       case ChallengePhase.submitted:
         return _buildSubmitted(context, game);
+      case ChallengePhase.savedOffline:
+        return _buildSavedOffline(context, game);
       case ChallengePhase.error:
         return _buildError(context, game);
     }
@@ -161,6 +164,39 @@ class ChallengePlayScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildSavedOffline(BuildContext context, ChallengeGame game) {
+    TextTheme textTheme = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, size: 72),
+            const SizedBox(height: 16),
+            Text('${game.player.score} points', style: textTheme.headlineMedium),
+            const SizedBox(height: 8),
+            const Text(
+              'No connection right now. Your score is saved on this phone '
+              'and will be sent automatically when you are back online.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('OK'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: game.retryUpload,
+              child: const Text('Try again now'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildError(BuildContext context, ChallengeGame game) {
     return Center(
       child: Padding(
@@ -177,8 +213,8 @@ class ChallengePlayScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: game.submit,
-              child: const Text('Try again'),
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Back'),
             ),
           ],
         ),
