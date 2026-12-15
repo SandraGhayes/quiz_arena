@@ -116,6 +116,9 @@ class ChallengesScreen extends StatelessWidget {
     if (provider.hasPendingAttempt(challenge)) {
       return Icons.cloud_upload;
     }
+    if (provider.mustForfeit(challenge)) {
+      return Icons.flag;
+    }
     if (provider.canRespond(challenge)) {
       return Icons.mail;
     }

@@ -43,7 +43,12 @@ class Challenge {
   final String? winnerUid;
   final DateTime? createdAt;
 
+  /// Players who pressed Start. Someone who started but never sent a
+  /// score can't play again, even on another phone.
+  final List<String> startedBy;
+
   Challenge({
+    this.startedBy = const [],
     required this.id,
     required this.fromUid,
     required this.fromNickname,
@@ -90,6 +95,7 @@ class Challenge {
       scores: scores,
       winnerUid: data['winnerUid'] as String?,
       createdAt: created?.toDate(),
+      startedBy: List<String>.from((data['startedBy'] ?? []) as List),
     );
   }
 
@@ -140,8 +146,16 @@ class Challenge {
 
   String nicknameOf(String uid) => uid == fromUid ? fromNickname : toNickname;
 
+  bool hasStarted(String uid) => startedBy.contains(uid);
+
+  /// The player pressed Start but no score ever arrived (for example the
+  /// app was closed on another phone). They have to send a forfeit.
+  bool leftUnfinished(String uid) {
+    return hasStarted(uid) && !hasSubmitted(uid) && !isCompleted && !isDeclined;
+  }
+
   bool canPlay(String uid) {
-    if (hasSubmitted(uid)) {
+    if (hasSubmitted(uid) || hasStarted(uid)) {
       return false;
     }
     if (uid == fromUid) {
@@ -168,6 +182,9 @@ class Challenge {
     }
     if (canPlay(uid)) {
       return 'Your turn to play';
+    }
+    if (leftUnfinished(uid)) {
+      return 'You left this challenge without finishing';
     }
     if (status == pending && !hasSubmitted(toUid)) {
       return 'Waiting for $opponent to accept';

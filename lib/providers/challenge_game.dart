@@ -85,6 +85,9 @@ class ChallengeGame extends ChangeNotifier {
     _startQuestion();
     _update();
     _queueSave();
+    challengeService.markStarted(challenge.id, uid).catchError((Object e) {
+      debugPrint('Could not mark the challenge as started: $e');
+    });
   }
 
   void _startQuestion() {

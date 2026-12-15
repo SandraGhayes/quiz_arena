@@ -88,6 +88,14 @@ class ChallengeService {
     return _respond(challengeId, uid, Challenge.declined);
   }
 
+  /// Records that [uid] pressed Start. Not a transaction on purpose: when
+  /// the phone is offline Firestore keeps the write and sends it later.
+  Future<void> markStarted(String challengeId, String uid) {
+    return _challenges.doc(challengeId).update({
+      'startedBy': FieldValue.arrayUnion([uid]),
+    });
+  }
+
   Future<void> _respond(String challengeId, String uid, String newStatus) {
     DocumentReference<Map<String, dynamic>> ref = _challenges.doc(challengeId);
     return _db.runTransaction((transaction) async {

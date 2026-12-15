@@ -82,6 +82,29 @@ class ChallengesProvider extends ChangeNotifier {
     return challenge.canPlay(uid) && !hasPendingAttempt(challenge);
   }
 
+  /// The player started this challenge somewhere but no score arrived and
+  /// none is saved on this phone, so they must send a 0-point forfeit.
+  bool mustForfeit(Challenge challenge) {
+    return challenge.leftUnfinished(uid) &&
+        !hasPendingAttempt(challenge) &&
+        challenge.id != _activeChallengeId;
+  }
+
+  /// Sends a score of 0 with every question counted as timed out.
+  Future<void> sendForfeit(Challenge challenge) async {
+    if (!mustForfeit(challenge)) {
+      return;
+    }
+    await _challengeService.submitScore(
+      challengeId: challenge.id,
+      uid: uid,
+      points: 0,
+      correct: 0,
+      timeMs: challenge.questions.length * ChallengeGame.timeLimitSeconds * 1000,
+      bestStreak: 0,
+    );
+  }
+
   String statusText(Challenge challenge) {
     if (!challenge.isCompleted &&
         !challenge.isDeclined &&
@@ -96,7 +119,9 @@ class ChallengesProvider extends ChangeNotifier {
         .where((challenge) =>
             !challenge.isCompleted &&
             !challenge.isDeclined &&
-            (canRespond(challenge) || canPlay(challenge)))
+            (canRespond(challenge) ||
+                canPlay(challenge) ||
+                mustForfeit(challenge)))
         .toList();
   }
 
@@ -106,7 +131,8 @@ class ChallengesProvider extends ChangeNotifier {
             !challenge.isCompleted &&
             !challenge.isDeclined &&
             !canRespond(challenge) &&
-            !canPlay(challenge))
+            !canPlay(challenge) &&
+            !mustForfeit(challenge))
         .toList();
   }
 

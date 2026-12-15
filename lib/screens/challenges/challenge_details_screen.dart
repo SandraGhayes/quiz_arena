@@ -38,6 +38,25 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     }
   }
 
+  Future<void> _forfeit(Challenge challenge) async {
+    ChallengesProvider provider = context.read<ChallengesProvider>();
+    setState(() => _busy = true);
+    try {
+      await provider.sendForfeit(challenge);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not send. Check your connection.'),
+          ),
+        );
+      }
+    }
+    if (mounted) {
+      setState(() => _busy = false);
+    }
+  }
+
   void _play(Challenge challenge) {
     ChallengesProvider provider = context.read<ChallengesProvider>();
     Navigator.of(context).push(
@@ -155,6 +174,19 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
               onPressed: _busy ? null : () => _respond(false),
               icon: const Icon(Icons.close),
               label: const Text('Decline'),
+            ),
+          ],
+          if (provider.mustForfeit(challenge)) ...[
+            const Text(
+              'You started this challenge but never finished it, so it '
+              "can't be played again. Send your result to finish it.",
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy ? null : () => _forfeit(challenge),
+              icon: const Icon(Icons.flag),
+              label: const Text('Send 0 points'),
             ),
           ],
           if (provider.canPlay(challenge))
