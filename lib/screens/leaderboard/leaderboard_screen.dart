@@ -145,35 +145,31 @@ class _LeaderboardTab extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         children: const [
           SizedBox(height: 48),
-          Center(child: Text('No scores yet. Play a challenge!')),
+          Center(child: Text('No scores yet. Play a solo game or a challenge!')),
         ],
       );
     }
 
-    List<int> ranks = [];
-    for (int i = 0; i < entries.length; i++) {
-      if (i > 0 && entries[i].points == entries[i - 1].points) {
-        ranks.add(ranks[i - 1]);
-      } else {
-        ranks.add(i + 1);
-      }
-    }
+    List<int> ranks = Leaderboard.sharedRanks(
+      entries.map((entry) => entry.points).toList(),
+    );
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       itemCount: entries.length,
       itemBuilder: (context, index) {
+        TextTheme textTheme = Theme.of(context).textTheme;
+        ColorScheme colors = Theme.of(context).colorScheme;
         LeaderboardEntry entry = entries[index];
         bool isMe = entry.uid == uid;
         return Card(
+          color: isMe ? colors.secondaryContainer : null,
           child: ListTile(
             leading: CircleAvatar(child: Text('${ranks[index]}')),
             title: Text(
               isMe ? '${entry.nickname} (you)' : entry.nickname,
-              style: TextStyle(
-                fontWeight: isMe ? FontWeight.bold : FontWeight.normal,
-              ),
+              style: isMe ? textTheme.titleMedium : textTheme.bodyLarge,
             ),
             trailing: Text('${entry.points} pts'),
           ),

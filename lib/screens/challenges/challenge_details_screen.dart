@@ -206,21 +206,22 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     String uid,
   ) {
     TextTheme textTheme = Theme.of(context).textTheme;
+    ColorScheme colors = Theme.of(context).colorScheme;
     String title;
     IconData icon;
     Color color;
     if (challenge.isTie) {
       title = "It's a tie!";
       icon = Icons.handshake;
-      color = Colors.blueGrey;
+      color = colors.secondary;
     } else if (challenge.winnerUid == uid) {
       title = 'You win!';
       icon = Icons.emoji_events;
-      color = Colors.amber.shade600;
+      color = colors.tertiary;
     } else {
       title = '${challenge.opponentNickname(uid)} wins!';
       icon = Icons.sentiment_dissatisfied;
-      color = Theme.of(context).colorScheme.error;
+      color = colors.error;
     }
     return Column(
       children: [
