@@ -34,7 +34,7 @@ class PendingScoreStore {
           summary.totalQuestions,
           summary.timeMs,
           summary.bestStreak,
-          now,
+          summary.playedAt?.millisecondsSinceEpoch ?? now,
         ],
       );
       await txn.rawInsert(
@@ -92,6 +92,7 @@ class PendingScoreStore {
       totalQuestions: row['total_questions'] as int,
       timeMs: row['time_ms'] as int,
       bestStreak: row['best_streak'] as int,
+      playedAt: DateTime.fromMillisecondsSinceEpoch(row['played_at'] as int),
     );
   }
 }

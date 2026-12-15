@@ -3,7 +3,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/challenge.dart';
 import '../models/question.dart';
 import 'leaderboard_service.dart';
-import 'score_calculator.dart';
 import 'user_service.dart';
 
 class ChallengeException implements Exception {
@@ -159,45 +158,40 @@ class ChallengeService {
 
       ChallengeScore? opponentScore = challenge.scores[opponentUid];
       if (opponentScore != null && !challenge.isCompleted) {
-        int comparison = ScoreCalculator.compareResults(
-          points,
-          timeMs,
-          opponentScore.points,
-          opponentScore.timeMs,
-        );
+        String week = LeaderboardService.currentWeekKey();
+        int? myWeeklyBest =
+            await _leaderboard.readWeeklyBest(transaction, uid, week);
+        int? opponentWeeklyBest =
+            await _leaderboard.readWeeklyBest(transaction, opponentUid, week);
 
-        String? winnerUid;
-        String myOutcome = 'tie';
-        String opponentOutcome = 'tie';
-        if (comparison < 0) {
-          winnerUid = uid;
-          myOutcome = 'win';
-          opponentOutcome = 'loss';
-        } else if (comparison > 0) {
-          winnerUid = opponentUid;
-          myOutcome = 'loss';
-          opponentOutcome = 'win';
-        }
+        ChallengeScore myScore =
+            ChallengeScore(points: points, correct: correct, timeMs: timeMs);
+        String? winnerUid =
+            Challenge.pickWinner(uid, myScore, opponentUid, opponentScore);
 
         challengeUpdates['status'] = Challenge.completed;
         challengeUpdates['winnerUid'] = winnerUid;
         challengeUpdates['completedAt'] = FieldValue.serverTimestamp();
-        myResult['outcome'] = myOutcome;
+        myResult['outcome'] = Challenge.outcomeFor(uid, winnerUid);
 
         transaction.update(_resultRef(challengeId, opponentUid), {
-          'outcome': opponentOutcome,
+          'outcome': Challenge.outcomeFor(opponentUid, winnerUid),
         });
         _leaderboard.addPoints(
           transaction,
-          uid,
-          challenge.nicknameOf(uid),
-          points,
+          uid: uid,
+          nickname: challenge.nicknameOf(uid),
+          points: points,
+          week: week,
+          weeklyBest: myWeeklyBest,
         );
         _leaderboard.addPoints(
           transaction,
-          opponentUid,
-          challenge.nicknameOf(opponentUid),
-          opponentScore.points,
+          uid: opponentUid,
+          nickname: challenge.nicknameOf(opponentUid),
+          points: opponentScore.points,
+          week: week,
+          weeklyBest: opponentWeeklyBest,
         );
       }
 

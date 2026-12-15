@@ -74,8 +74,8 @@ class _LeaderboardView extends StatelessWidget {
         _LeaderboardTab(
           leaderboard: provider.weekly!,
           uid: provider.uid,
-          subtitle: 'Week ${provider.weekKey}',
-          noRankText: 'No points yet this week',
+          subtitle: 'Best game in week ${provider.weekKey}',
+          noRankText: 'No games yet this week',
           onRefresh: provider.load,
         ),
       ],

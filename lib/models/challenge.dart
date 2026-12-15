@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../services/score_calculator.dart';
+import 'game_result.dart';
 import 'question.dart';
 
 class ChallengeScore {
@@ -89,6 +91,38 @@ class Challenge {
       winnerUid: data['winnerUid'] as String?,
       createdAt: created?.toDate(),
     );
+  }
+
+  /// Compares two finished scores with the same rule as pass-and-play:
+  /// more points wins, then the faster total time. Returns the winner's
+  /// uid, or null for a tie.
+  static String? pickWinner(
+    String uidA,
+    ChallengeScore scoreA,
+    String uidB,
+    ChallengeScore scoreB,
+  ) {
+    int comparison = ScoreCalculator.compareResults(
+      scoreA.points,
+      scoreA.timeMs,
+      scoreB.points,
+      scoreB.timeMs,
+    );
+    if (comparison < 0) {
+      return uidA;
+    }
+    if (comparison > 0) {
+      return uidB;
+    }
+    return null;
+  }
+
+  /// The history outcome ("win", "loss" or "tie") for [uid].
+  static String outcomeFor(String uid, String? winnerUid) {
+    if (winnerUid == null) {
+      return GameResult.tie;
+    }
+    return winnerUid == uid ? GameResult.win : GameResult.loss;
   }
 
   bool get isCompleted => status == completed;

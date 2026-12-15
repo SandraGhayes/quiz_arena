@@ -32,11 +32,13 @@ class ResultService {
     required int totalQuestions,
     required int timeMs,
     required int bestStreak,
+    DateTime? playedAt,
   }) {
     DocumentReference<Map<String, dynamic>> resultRef =
         _db.collection('results').doc('${gameId}_$uid');
     DocumentReference<Map<String, dynamic>> userRef =
         _db.collection('users').doc(uid);
+    String week = LeaderboardService.weekKey(playedAt ?? DateTime.now());
 
     return _db.runTransaction((transaction) async {
       DocumentSnapshot<Map<String, dynamic>> existing =
@@ -47,6 +49,8 @@ class ResultService {
       DocumentSnapshot<Map<String, dynamic>> user =
           await transaction.get(userRef);
       String nickname = (user.data()?['nickname'] ?? 'Player') as String;
+      int? weeklyBest =
+          await _leaderboard.readWeeklyBest(transaction, uid, week);
 
       transaction.set(resultRef, {
         'uid': uid,
@@ -61,7 +65,14 @@ class ResultService {
         'outcome': null,
         'createdAt': FieldValue.serverTimestamp(),
       });
-      _leaderboard.addPoints(transaction, uid, nickname, points);
+      _leaderboard.addPoints(
+        transaction,
+        uid: uid,
+        nickname: nickname,
+        points: points,
+        week: week,
+        weeklyBest: weeklyBest,
+      );
     });
   }
 }

@@ -24,23 +24,48 @@ class LeaderboardService {
     return _db.collection('leaderboards').doc(week).collection('entries');
   }
 
-  void addPoints(
+  /// The weekly board keeps each player's best single game of the week.
+  /// Returns true when [points] should replace the saved best.
+  static bool isNewWeeklyBest(int points, int? savedBest) {
+    return savedBest == null || points > savedBest;
+  }
+
+  /// Reads the player's best score for [week], or null if they have no
+  /// entry yet. A Firestore transaction must do all its reads before its
+  /// first write, so callers read this first and then call [addPoints].
+  Future<int?> readWeeklyBest(
     Transaction transaction,
     String uid,
-    String nickname,
-    int points,
-  ) {
+    String week,
+  ) async {
+    DocumentSnapshot<Map<String, dynamic>> entry =
+        await transaction.get(_weekEntries(week).doc(uid));
+    if (!entry.exists) {
+      return null;
+    }
+    return (entry.data()?['points'] ?? 0) as int;
+  }
+
+  /// Adds [points] to the all-time total and, if it beats [weeklyBest],
+  /// saves it as the player's best game of [week]. Always runs inside the
+  /// transaction that saves the result, so a result can't count twice.
+  void addPoints(
+    Transaction transaction, {
+    required String uid,
+    required String nickname,
+    required int points,
+    required String week,
+    required int? weeklyBest,
+  }) {
     transaction.update(_db.collection('users').doc(uid), {
       'totalPoints': FieldValue.increment(points),
     });
-    transaction.set(
-      _weekEntries(currentWeekKey()).doc(uid),
-      {
+    if (isNewWeeklyBest(points, weeklyBest)) {
+      transaction.set(_weekEntries(week).doc(uid), {
         'nickname': nickname,
-        'points': FieldValue.increment(points),
-      },
-      SetOptions(merge: true),
-    );
+        'points': points,
+      });
+    }
   }
 
   Future<Leaderboard> getGlobal(String uid) async {
