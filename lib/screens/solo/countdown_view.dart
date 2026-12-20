@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_spacing.dart';
 
 /// Full-screen 3, 2, 1, Go! before the first question. SoloGame owns the
 /// timer, this widget only shows the current number.
@@ -15,7 +16,7 @@ class CountdownView extends StatelessWidget {
 
     return SizedBox.expand(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(context.spacing.xl),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
           transitionBuilder: (child, animation) => ScaleTransition(
@@ -32,7 +33,6 @@ class CountdownView extends StatelessWidget {
                 text,
                 style: Theme.of(context).textTheme.displayLarge?.copyWith(
                   color: colors.primary,
-                  fontWeight: FontWeight.bold,
                 ),
               ),
             ),

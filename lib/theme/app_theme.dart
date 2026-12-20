@@ -81,6 +81,10 @@ abstract final class AppTheme {
   /// need to ask for a weight themselves.
   static TextTheme _textTheme(TextTheme base) {
     return base.copyWith(
+      // The big numbers and names (the countdown, whose turn it is).
+      displayLarge: base.displayLarge?.copyWith(fontWeight: FontWeight.bold),
+      displayMedium: base.displayMedium?.copyWith(fontWeight: FontWeight.bold),
+      displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.bold),
       headlineLarge: base.headlineLarge?.copyWith(fontWeight: FontWeight.bold),
       headlineMedium: base.headlineMedium?.copyWith(
         fontWeight: FontWeight.bold,

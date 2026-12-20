@@ -177,21 +177,21 @@ class _SetupFormState extends State<_SetupForm> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
             child: Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(context.spacing.lg),
                 children: [
                   Text('Category', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   Consumer<CategoriesProvider>(
                     builder: (context, categories, child) =>
                         _buildCategoryField(context, categories),
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text('Difficulty', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   SegmentedButton<String>(
                     segments: [
                       for (String difficulty in _difficulties)
@@ -207,9 +207,9 @@ class _SetupFormState extends State<_SetupForm> {
                       });
                     },
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text('Number of questions', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   TextFormField(
                     controller: _countController,
                     keyboardType: TextInputType.number,
@@ -221,14 +221,14 @@ class _SetupFormState extends State<_SetupForm> {
                     ),
                     validator: validateQuestionCount,
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text(
                     'You have ${SoloGame.timeLimitSeconds} seconds per '
                     'question. Faster answers and streaks earn more points. '
                     'You can use 50/50 and Skip once each.',
                     style: textTheme.bodyMedium,
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   FilledButton.icon(
                     onPressed: _startGame,
                     icon: const Icon(Icons.play_arrow),
@@ -295,14 +295,14 @@ class _SetupFormState extends State<_SetupForm> {
     ColorScheme colors = Theme.of(context).colorScheme;
 
     if (categories.isLoading) {
-      return const Row(
+      return Row(
         children: [
-          SizedBox(
+          const SizedBox(
             width: 18,
             height: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-          SizedBox(width: 12),
+          SizedBox(width: context.spacing.md),
           Text('Loading categories...'),
         ],
       );
@@ -313,7 +313,7 @@ class _SetupFormState extends State<_SetupForm> {
           Expanded(
             child: Text(
               categories.error!,
-              style: TextStyle(color: colors.error),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.error),
             ),
           ),
           TextButton(onPressed: categories.load, child: const Text('Retry')),
