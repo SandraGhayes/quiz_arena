@@ -10,6 +10,7 @@ import '../../services/local_match_history.dart';
 import '../../services/result_service.dart';
 import '../widgets/guest_notice.dart';
 import 'accuracy_charts.dart';
+import '../../theme/app_spacing.dart';
 
 /// Match history and statistics (accuracy charts, wins and losses, best
 /// streak, accuracy per category).
@@ -72,19 +73,19 @@ class _HistoryView extends StatelessWidget {
             ],
           ),
         ),
-        body: _buildBody(provider),
+        body: _buildBody(context, provider),
       ),
     );
   }
 
-  Widget _buildBody(HistoryProvider provider) {
+  Widget _buildBody(BuildContext context, HistoryProvider provider) {
     if (provider.hasError) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('Could not load your games.'),
-            const SizedBox(height: 8),
+            SizedBox(height: context.spacing.sm),
             TextButton(
               onPressed: provider.load,
               child: const Text('Try again'),
@@ -167,9 +168,9 @@ class _HistoryList extends StatelessWidget {
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
+        constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
         child: ListView.builder(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(context.spacing.lg),
           itemCount: results.length,
           itemBuilder: (context, index) {
             GameResult result = results[index];
@@ -207,33 +208,33 @@ class _StatsView extends StatelessWidget {
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
+        constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(context.spacing.lg),
           children: [
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(context.spacing.lg),
                 child: Column(
                   children: [
                     Text('Accuracy', style: textTheme.titleMedium),
-                    const SizedBox(height: 8),
+                    SizedBox(height: context.spacing.sm),
                     AccuracyDonut(stats: stats),
-                    const SizedBox(height: 8),
+                    SizedBox(height: context.spacing.sm),
                     Text('${stats.correct} of ${stats.questions} correct'),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: context.spacing.sm),
             Card(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
+                padding: EdgeInsets.fromLTRB(context.spacing.sm, context.spacing.lg, context.spacing.lg, context.spacing.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.only(left: 8, bottom: 12),
+                      padding: EdgeInsets.only(left: context.spacing.sm, bottom: context.spacing.md),
                       child: Text(
                         'Accuracy in your last '
                         '${PlayerStats.recentGameCount} games',
@@ -245,7 +246,7 @@ class _StatsView extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: context.spacing.sm),
             Card(
               child: Column(
                 children: [
@@ -258,15 +259,15 @@ class _StatsView extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: context.spacing.lg),
             Text('By category', style: textTheme.titleLarge),
-            const SizedBox(height: 8),
+            SizedBox(height: context.spacing.sm),
             if (stats.categories.isEmpty)
               const Text('Play some games to see your categories.')
             else
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.all(context.spacing.lg),
                   child: CategoryAccuracyBars(stats: stats),
                 ),
               ),
