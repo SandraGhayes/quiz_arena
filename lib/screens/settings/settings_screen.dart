@@ -122,7 +122,12 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: settings.setStreakReminder,
                 ),
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: spacing.lg),
+                  padding: EdgeInsets.fromLTRB(
+                    spacing.lg,
+                    0,
+                    spacing.lg,
+                    spacing.md,
+                  ),
                   child: Text(
                     'Reminders work even when the app is closed. Friend '
                     'challenges and results arrive while the app is running.',
