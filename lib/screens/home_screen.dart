@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/app_notification.dart';
+import '../providers/auth_provider.dart';
+import '../providers/challenges_provider.dart';
+import '../providers/home_provider.dart';
+import '../providers/notification_coordinator.dart';
 
 import '../theme/breakpoints.dart';
+import 'challenges/challenge_details_screen.dart';
 import 'history/history_screen.dart';
 import 'home/home_tab.dart';
 import 'home/shell_tab.dart';
 import 'leaderboard/leaderboard_screen.dart';
+import 'solo/game_setup_screen.dart';
 import 'user_account/profile_screen.dart';
 
 /// The screen after login: four tabs. A bar at the bottom on phones, a rail
@@ -58,6 +67,98 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _index = 0;
   final Set<int> _opened = {0};
+  NotificationCoordinator? _notifications;
+
+  @override
+  void initState() {
+    super.initState();
+    _notifications = Provider.of<NotificationCoordinator?>(
+      context,
+      listen: false,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startNotifications());
+  }
+
+  /// Turns the notification system on for the signed-in player. The home
+  /// screen is the place for it: it exists exactly while someone is signed
+  /// in, and it is the screen a tapped notification opens from.
+  Future<void> _startNotifications() async {
+    NotificationCoordinator? notifications = _notifications;
+    if (notifications == null || !mounted) {
+      return;
+    }
+    final AuthViewModel? auth = Provider.of<AuthViewModel?>(
+      context,
+      listen: false,
+    );
+    final ChallengesProvider? challenges = Provider.of<ChallengesProvider?>(
+      context,
+      listen: false,
+    );
+    String? uid = auth?.currentUser?.uid;
+    if (uid == null) {
+      return;
+    }
+    // Ready for a tap first: one that started the app is waiting.
+    notifications.attachScreen(_openFromNotification);
+    Future<void> started = notifications.start(uid);
+    // Guests have no friends to challenge.
+    if (challenges != null && !(auth?.isGuest ?? false)) {
+      notifications.watchChallenges(challenges, () => challenges.challenges);
+    }
+    await started;
+  }
+
+  /// Opens the screen a notification is about.
+  Future<void> _openFromNotification(NotificationTarget target) async {
+    if (!mounted) {
+      return;
+    }
+    final NavigatorState navigator = Navigator.of(context);
+    // From a clean stack, so Back goes home and not to a game.
+    navigator.popUntil((route) => route.isFirst);
+    _select(ShellTab.home.index);
+
+    switch (target.screen) {
+      case NotificationScreen.streak:
+        return;
+      case NotificationScreen.challenge:
+        await navigator.push(
+          MaterialPageRoute<void>(
+            builder: (context) =>
+                ChallengeDetailsScreen(challengeId: target.challengeId!),
+          ),
+        );
+      case NotificationScreen.daily:
+        HomeProvider? home = _notifications?.home;
+        if (home == null) {
+          return;
+        }
+        await home.loaded;
+        if (!mounted || home.daily == null || home.dailyDone) {
+          return;
+        }
+        await navigator.push(
+          MaterialPageRoute<void>(
+            builder: (context) => GameSetupScreen(
+              daily: home.daily,
+              onDailyFinished: home.markDailyDone,
+            ),
+          ),
+        );
+        await home.refresh();
+    }
+  }
+
+  @override
+  void dispose() {
+    NotificationCoordinator? notifications = _notifications;
+    if (notifications != null) {
+      // Signed out (or the app closed): no reminders for this player.
+      notifications.stop();
+    }
+    super.dispose();
+  }
 
   // The tabs move from the bar layout to the rail layout when the phone is
   // rotated. The key lets Flutter carry them over with their state, so

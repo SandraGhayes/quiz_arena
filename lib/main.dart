@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/challenges_provider.dart';
+import 'providers/notification_coordinator.dart';
 import 'providers/profile_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/voice_provider.dart';
@@ -24,6 +25,8 @@ import 'services/database_key.dart';
 import 'services/database_lifecycle.dart';
 import 'services/local_database.dart';
 import 'services/question_cache.dart';
+import 'services/notification_service.dart';
+import 'services/notification_state_store.dart';
 import 'services/pack_repository.dart';
 import 'services/pack_sharing.dart';
 import 'services/pending_score_store.dart';
@@ -106,6 +109,13 @@ Future<void> main() async {
             enabled: () => settings.settings.soundEffects,
           ),
           dispose: (context, sounds) => sounds.dispose(),
+        ),
+        ChangeNotifierProvider<NotificationCoordinator>(
+          create: (context) => NotificationCoordinator(
+            service: LocalNotificationService(),
+            store: PreferencesNotificationStateStore(),
+            settings: settings,
+          ),
         ),
         ChangeNotifierProvider<VoiceProvider>(
           create: (context) => VoiceProvider(

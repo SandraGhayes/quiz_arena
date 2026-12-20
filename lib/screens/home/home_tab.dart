@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/home_provider.dart';
+import '../../providers/notification_coordinator.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/api_question_source.dart';
 import '../../services/daily_challenge_store.dart';
@@ -26,17 +27,43 @@ import 'streak_card.dart';
 /// The first tab: greeting, streak, daily challenge and the four ways to
 /// play. On a phone everything is one scrolling column; on a tablet or in
 /// landscape the streak and daily challenge sit beside the game modes.
-class HomeTab extends StatelessWidget {
+class HomeTab extends StatefulWidget {
   /// Switches the home screen to another tab (used by voice commands).
   final void Function(ShellTab tab) onSelectTab;
 
   const HomeTab({super.key, required this.onSelectTab});
 
   @override
+  State<HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<HomeTab> {
+  late final HomeProvider _home;
+  NotificationCoordinator? _notifications;
+
+  @override
+  void initState() {
+    super.initState();
+    _home = _createProvider(context)..refresh();
+    // The reminders are planned from the same numbers the cards show.
+    _notifications = Provider.of<NotificationCoordinator?>(
+      context,
+      listen: false,
+    )?..watchHome(_home);
+  }
+
+  @override
+  void dispose() {
+    _notifications?.unwatchHome();
+    _home.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<HomeProvider>(
-      create: (context) => _createProvider(context)..refresh(),
-      child: _HomeView(onSelectTab: onSelectTab),
+    return ChangeNotifierProvider<HomeProvider>.value(
+      value: _home,
+      child: _HomeView(onSelectTab: widget.onSelectTab),
     );
   }
 
