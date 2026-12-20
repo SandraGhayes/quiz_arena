@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/question_pack.dart';
 import '../../utils/pack_validator.dart';
+import '../../theme/app_spacing.dart';
 
 class PackQuestionScreen extends StatefulWidget {
   const PackQuestionScreen({super.key, required this.number, this.question});
@@ -81,11 +82,11 @@ class _PackQuestionScreenState extends State<PackQuestionScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
             child: Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(context.spacing.lg),
                 children: [
                   TextFormField(
                     controller: _textController,
@@ -98,20 +99,20 @@ class _PackQuestionScreenState extends State<PackQuestionScreen> {
                     maxLines: 4,
                     validator: PackValidator.validateQuestionText,
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   Text(
                     'Options: tap the circle next to the correct one',
                     style: theme.textTheme.titleSmall,
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   for (int i = 0; i < _optionControllers.length; i++)
                     _buildOption(i, theme),
                   if (_error != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: EdgeInsets.only(top: context.spacing.sm),
                       child: Text(
                         _error!,
-                        style: TextStyle(color: theme.colorScheme.error),
+                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
                       ),
                     ),
                 ],
@@ -128,7 +129,7 @@ class _PackQuestionScreenState extends State<PackQuestionScreen> {
     bool isCorrect = index == _correctIndex;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: context.spacing.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
