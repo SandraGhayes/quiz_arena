@@ -12,20 +12,22 @@ abstract class DailyChallengeStore {
 
 /// Keeps one value per player: the day key of the last finished challenge.
 class PreferencesDailyChallengeStore implements DailyChallengeStore {
-  final SharedPreferencesAsync _prefs;
+  SharedPreferencesAsync? _prefs;
 
-  PreferencesDailyChallengeStore([SharedPreferencesAsync? prefs])
-    : _prefs = prefs ?? SharedPreferencesAsync();
+  PreferencesDailyChallengeStore([this._prefs]);
+
+  // Created on first use, so building the store never touches storage.
+  SharedPreferencesAsync get _storage => _prefs ??= SharedPreferencesAsync();
 
   static String keyFor(String uid) => 'daily.lastDone.$uid';
 
   @override
   Future<bool> isDone(String uid, DailyChallenge challenge) async {
-    return await _prefs.getString(keyFor(uid)) == challenge.dayKey;
+    return await _storage.getString(keyFor(uid)) == challenge.dayKey;
   }
 
   @override
   Future<void> markDone(String uid, DailyChallenge challenge) {
-    return _prefs.setString(keyFor(uid), challenge.dayKey);
+    return _storage.setString(keyFor(uid), challenge.dayKey);
   }
 }
