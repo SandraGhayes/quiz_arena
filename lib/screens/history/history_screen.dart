@@ -8,7 +8,6 @@ import '../../providers/history_provider.dart';
 import '../../services/local_database.dart';
 import '../../services/local_match_history.dart';
 import '../../services/result_service.dart';
-import '../widgets/guest_notice.dart';
 import 'accuracy_charts.dart';
 
 /// Match history and statistics (accuracy charts, wins and losses, best
@@ -23,26 +22,18 @@ class HistoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AuthViewModel auth = context.watch<AuthViewModel>();
-    if (auth.isGuest) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('History & Stats')),
-        body: const GuestNotice(
-          icon: Icons.history,
-          message: "Guest games aren't saved. Create a free account to "
-              'keep your match history and see your accuracy charts.',
-        ),
-      );
-    }
     String uid = auth.currentUser!.uid;
+    bool isGuest = auth.isGuest;
     LocalDatabase? localDatabase = Provider.of<LocalDatabase?>(
       context,
       listen: false,
     );
 
     return ChangeNotifierProvider(
-      key: ValueKey(uid),
+      key: ValueKey((uid, isGuest)),
       create: (context) => HistoryProvider(
         uid,
+        isGuest: isGuest,
         service: service,
         local: localDatabase == null
             ? null
@@ -105,17 +96,17 @@ class _HistoryView extends StatelessWidget {
               "You're offline. Showing the games saved on this phone.",
             ),
             actions: [
-              TextButton(
-                onPressed: provider.load,
-                child: const Text('Retry'),
-              ),
+              TextButton(onPressed: provider.load, child: const Text('Retry')),
             ],
           ),
         Expanded(
           child: TabBarView(
             children: [
-              _HistoryList(results: provider.results!),
-              _StatsView(stats: provider.stats!),
+              _HistoryList(
+                results: provider.results!,
+                isGuest: provider.isGuest,
+              ),
+              _StatsView(stats: provider.stats!, isGuest: provider.isGuest),
             ],
           ),
         ),
@@ -126,8 +117,9 @@ class _HistoryView extends StatelessWidget {
 
 class _HistoryList extends StatelessWidget {
   final List<GameResult> results;
+  final bool isGuest;
 
-  const _HistoryList({required this.results});
+  const _HistoryList({required this.results, required this.isGuest});
 
   String _formatDate(DateTime? date) {
     if (date == null) {
@@ -138,7 +130,7 @@ class _HistoryList extends StatelessWidget {
   }
 
   IconData _iconFor(GameResult result) {
-    if (result.waitingToUpload) {
+    if (!isGuest && result.waitingToUpload) {
       return Icons.cloud_upload;
     }
     if (!result.isChallenge) {
@@ -181,7 +173,7 @@ class _HistoryList extends StatelessWidget {
                 leading: Icon(_iconFor(result)),
                 title: Text(title),
                 subtitle: Text(
-                  '${result.resultText} · '
+                  '${isGuest ? 'Saved on this phone' : result.resultText} · '
                   '${result.correct}/${result.totalQuestions} correct\n'
                   '${_formatDate(result.createdAt)}',
                 ),
@@ -198,8 +190,9 @@ class _HistoryList extends StatelessWidget {
 
 class _StatsView extends StatelessWidget {
   final PlayerStats stats;
+  final bool isGuest;
 
-  const _StatsView({required this.stats});
+  const _StatsView({required this.stats, required this.isGuest});
 
   @override
   Widget build(BuildContext context) {
@@ -211,65 +204,86 @@ class _StatsView extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+            if (isGuest)
+              Card(
                 child: Column(
                   children: [
-                    Text('Accuracy', style: textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    AccuracyDonut(stats: stats),
-                    const SizedBox(height: 8),
-                    Text('${stats.correct} of ${stats.questions} correct'),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8, bottom: 12),
-                      child: Text(
-                        'Accuracy in your last '
-                        '${PlayerStats.recentGameCount} games',
-                        style: textTheme.titleMedium,
-                      ),
+                    ListTile(
+                      leading: const Icon(Icons.stars_outlined),
+                      title: const Text('Points earned'),
+                      subtitle: const Text('Saved on this phone'),
+                      trailing: Text('${stats.totalPoints} pts'),
                     ),
-                    RecentAccuracyChart(accuracy: stats.recentAccuracy),
+                    _row('Games played', '${stats.gamesPlayed}'),
+                    _row(
+                      'Correct answers',
+                      '${stats.correct} of ${stats.questions}',
+                    ),
+                    _row('Best streak', '${stats.bestStreak}'),
                   ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Card(
-              child: Column(
-                children: [
-                  _row('Games played', '${stats.gamesPlayed}'),
-                  _row('Challenge wins', '${stats.wins}'),
-                  _row('Challenge losses', '${stats.losses}'),
-                  _row('Challenge ties', '${stats.ties}'),
-                  _row('Best streak', '${stats.bestStreak}'),
-                  _row('Points earned', '${stats.totalPoints}'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('By category', style: textTheme.titleLarge),
-            const SizedBox(height: 8),
-            if (stats.categories.isEmpty)
-              const Text('Play some games to see your categories.')
-            else
+              )
+            else ...[
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: CategoryAccuracyBars(stats: stats),
+                  child: Column(
+                    children: [
+                      Text('Accuracy', style: textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      AccuracyDonut(stats: stats),
+                      const SizedBox(height: 8),
+                      Text('${stats.correct} of ${stats.questions} correct'),
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(height: 8),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8, bottom: 12),
+                        child: Text(
+                          'Accuracy in your last '
+                          '${PlayerStats.recentGameCount} games',
+                          style: textTheme.titleMedium,
+                        ),
+                      ),
+                      RecentAccuracyChart(accuracy: stats.recentAccuracy),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                child: Column(
+                  children: [
+                    _row('Games played', '${stats.gamesPlayed}'),
+                    _row('Challenge wins', '${stats.wins}'),
+                    _row('Challenge losses', '${stats.losses}'),
+                    _row('Challenge ties', '${stats.ties}'),
+                    _row('Best streak', '${stats.bestStreak}'),
+                    _row('Points earned', '${stats.totalPoints}'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text('By category', style: textTheme.titleLarge),
+              const SizedBox(height: 8),
+              if (stats.categories.isEmpty)
+                const Text('Play some games to see your categories.')
+              else
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: CategoryAccuracyBars(stats: stats),
+                  ),
+                ),
+            ],
           ],
         ),
       ),
@@ -277,9 +291,6 @@ class _StatsView extends StatelessWidget {
   }
 
   Widget _row(String label, String value) {
-    return ListTile(
-      title: Text(label),
-      trailing: Text(value),
-    );
+    return ListTile(title: Text(label), trailing: Text(value));
   }
 }

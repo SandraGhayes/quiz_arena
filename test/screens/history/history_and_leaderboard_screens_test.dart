@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -12,7 +14,10 @@ import 'package:quiz_arena/screens/history/accuracy_charts.dart';
 import 'package:quiz_arena/screens/history/history_screen.dart';
 import 'package:quiz_arena/screens/leaderboard/leaderboard_screen.dart';
 import 'package:quiz_arena/services/leaderboard_service.dart';
+import 'package:quiz_arena/services/local_database.dart';
 import 'package:quiz_arena/services/result_service.dart';
+import 'package:quiz_arena/services/score_sync.dart';
+import 'package:sqflite_common/sqlite_api.dart';
 
 import '../../helpers/member3_fakes.dart';
 
@@ -59,15 +64,54 @@ class _FakeResults extends ResultService {
 class _FakeLeaderboards extends LeaderboardService {
   Leaderboard global;
   Leaderboard weekly;
+  bool offline = false;
 
   _FakeLeaderboards(this.global, this.weekly)
     : super(db: FakeFirebaseFirestore());
 
   @override
-  Future<Leaderboard> getGlobal(String uid) async => global;
+  Future<Leaderboard> getGlobal(String uid) async {
+    if (offline) throw Exception('unavailable');
+    return global;
+  }
 
   @override
   Future<Leaderboard> getWeekly(String uid) async => weekly;
+}
+
+class _GuestDatabase extends LocalDatabase {
+  _GuestDatabase() : super(password: () async => '');
+
+  @override
+  Future<Database> get database async => _GuestMatches();
+}
+
+class _GuestMatches extends Fake implements Database {
+  @override
+  Future<List<Map<String, Object?>>> rawQuery(
+    String sql, [
+    List<Object?>? arguments,
+  ]) async {
+    expect(arguments, ['bob']);
+    final now = DateTime.now();
+    return [
+      for (final (id, points, date) in [
+        ('recent', 300, now),
+        ('older', 500, now.subtract(const Duration(days: 8))),
+      ])
+        {
+          'id': id,
+          'mode': GameResult.solo,
+          'points': points,
+          'correct': 3,
+          'total_questions': 5,
+          'time_ms': 20000,
+          'best_streak': 3,
+          'played_at': date.millisecondsSinceEpoch,
+          'pending_id': id,
+        },
+    ];
+  }
 }
 
 AuthViewModel _auth({bool guest = false}) {
@@ -79,10 +123,45 @@ AuthViewModel _auth({bool guest = false}) {
   );
 }
 
+class _UpgradingAuth extends AuthViewModel {
+  _UpgradingAuth()
+    : super(
+        authStateChanges: Stream<User?>.value(
+          FakeUser(uid: 'bob', isAnonymous: true),
+        ),
+        userService: FakeUserService(),
+      );
+
+  @override
+  Future<bool> upgradeGuestAccount({
+    required String nickname,
+    required String email,
+    required String password,
+  }) async {
+    currentUser = FakeUser(uid: 'bob');
+    notifyListeners();
+    return true;
+  }
+}
+
+class _FakeScoreSync extends Fake implements ScoreSync {
+  final upload = Completer<int>();
+  int calls = 0;
+
+  @override
+  Future<int> syncNow() {
+    calls++;
+    return upload.future;
+  }
+}
+
 Future<void> _pumpWithAuth(
   WidgetTester tester,
   Widget screen, {
   bool guest = false,
+  LocalDatabase? localDatabase,
+  AuthViewModel? auth,
+  ScoreSync? scoreSync,
 }) async {
   tester.view.physicalSize = const Size(600, 1600);
   tester.view.devicePixelRatio = 1;
@@ -90,15 +169,21 @@ Future<void> _pumpWithAuth(
 
   // In the app these screens only open after login, so let the fake
   // sign-in finish before building them.
-  AuthViewModel auth = _auth(guest: guest);
-  addTearDown(auth.dispose);
+  final authModel = auth ?? _auth(guest: guest);
+  addTearDown(authModel.dispose);
   await tester.pumpWidget(const SizedBox());
   await tester.pump();
 
   await tester.pumpWidget(
     ChangeNotifierProvider<AuthViewModel>.value(
-      value: auth,
-      child: MaterialApp(home: screen),
+      value: authModel,
+      child: Provider<LocalDatabase?>.value(
+        value: localDatabase,
+        child: Provider<ScoreSync?>.value(
+          value: scoreSync,
+          child: MaterialApp(home: screen),
+        ),
+      ),
     ),
   );
   await tester.pump();
@@ -166,11 +251,20 @@ void main() {
   });
 
   group('HistoryScreen', () {
-    testWidgets('guests are asked to create an account', (tester) async {
-      await _pumpWithAuth(tester, const HistoryScreen(), guest: true);
+    testWidgets('guests see local games and points in Stats', (tester) async {
+      await _pumpWithAuth(
+        tester,
+        const HistoryScreen(),
+        guest: true,
+        localDatabase: _GuestDatabase(),
+      );
 
-      expect(find.textContaining("Guest games aren't saved"), findsOneWidget);
-      expect(find.text('Create an account'), findsOneWidget);
+      expect(find.text('300 pts'), findsOneWidget);
+      expect(find.text('500 pts'), findsOneWidget);
+      await tester.tap(find.text('Stats'));
+      await tester.pumpAndSettle();
+      expect(find.text('800 pts'), findsOneWidget);
+      expect(find.text('6 of 10'), findsOneWidget);
     });
 
     testWidgets('shows the match history and the stats', (tester) async {
@@ -199,10 +293,7 @@ void main() {
 
       expect(find.text('60%'), findsOneWidget); // 6 of 10 correct
       expect(find.text('6 of 10 correct'), findsOneWidget);
-      expect(
-        find.widgetWithText(ListTile, 'Games played'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(ListTile, 'Games played'), findsOneWidget);
       expect(find.byType(LineChart), findsOneWidget);
       expect(find.text('By category'), findsOneWidget);
     });
@@ -213,8 +304,9 @@ void main() {
       expect(find.text('No games played yet.'), findsOneWidget);
     });
 
-    testWidgets('offline with nothing on the phone shows Try again',
-        (tester) async {
+    testWidgets('offline with nothing on the phone shows Try again', (
+      tester,
+    ) async {
       _FakeResults results = _FakeResults()..offline = true;
       await _pumpWithAuth(tester, HistoryScreen(service: results));
 
@@ -245,8 +337,37 @@ void main() {
       );
     }
 
-    testWidgets('all time: my rank, shared ranks and "(you)"',
-        (tester) async {
+    testWidgets('upgrading uploads guest points and refreshes the board', (
+      tester,
+    ) async {
+      final service = boards();
+      final sync = _FakeScoreSync();
+      await _pumpWithAuth(
+        tester,
+        LeaderboardScreen(service: service),
+        auth: _UpgradingAuth(),
+        scoreSync: sync,
+      );
+
+      await tester.tap(find.text('Sign up'));
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'QuizGuest');
+      await tester.enterText(fields.at(1), 'guest@example.com');
+      await tester.enterText(fields.at(2), 'QuizGuest123!');
+      await tester.enterText(fields.at(3), 'QuizGuest123!');
+      await tester.tap(find.text('Upgrade Account'));
+      await tester.pumpAndSettle();
+
+      expect(sync.calls, 1);
+      service.global = Leaderboard(entries: [], myPoints: 800, myRank: 1);
+      sync.upload.complete(1);
+      await tester.pumpAndSettle();
+      expect(find.text('800 pts'), findsOneWidget);
+      expect(find.text('Your rank: #1'), findsOneWidget);
+    });
+
+    testWidgets('all time: my rank, shared ranks and "(you)"', (tester) async {
       await _pumpWithAuth(tester, LeaderboardScreen(service: boards()));
 
       expect(find.text('Your rank: #2'), findsOneWidget);
@@ -278,11 +399,30 @@ void main() {
         tester,
         LeaderboardScreen(service: boards()),
         guest: true,
+        localDatabase: _GuestDatabase(),
       );
 
-      expect(find.text("Guests aren't ranked"), findsOneWidget);
+      expect(find.text('800 pts'), findsOneWidget);
       expect(find.text('Your rank: #2'), findsNothing);
       expect(find.text('Ann'), findsOneWidget);
+
+      await tester.tap(find.text('This week'));
+      await tester.pumpAndSettle();
+      expect(find.text('300 pts'), findsOneWidget);
+    });
+
+    testWidgets('guest points remain visible when the board is unavailable', (
+      tester,
+    ) async {
+      await _pumpWithAuth(
+        tester,
+        LeaderboardScreen(service: boards()..offline = true),
+        guest: true,
+        localDatabase: _GuestDatabase(),
+      );
+
+      expect(find.text('800 pts'), findsOneWidget);
+      expect(find.text('Could not load the leaderboard.'), findsOneWidget);
     });
   });
 }
