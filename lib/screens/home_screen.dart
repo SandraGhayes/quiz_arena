@@ -5,6 +5,7 @@ import 'history/history_screen.dart';
 import 'leaderboard/leaderboard_screen.dart';
 import 'packs/pack_list_screen.dart';
 import 'pass_and_play/pass_and_play_setup_screen.dart';
+import 'settings/settings_screen.dart';
 import 'solo/game_setup_screen.dart';
 import 'user_account/profile_screen.dart';
 
@@ -17,6 +18,16 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Quiz Arena'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
+            onPressed: () {
+              Navigator.push<void>(
+                context,
+                MaterialPageRoute(builder: (context) => const SettingsScreen()),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.person_outline),
             tooltip: 'Profile',
