@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../providers/solo_game.dart';
 import '../voice/answer_label.dart';
 import '../voice/voice_bar.dart';
+import '../../theme/app_spacing.dart';
 
 /// One solo question. Only shows what SoloGame holds and calls its
 /// methods, so rotating the screen never loses the game state.
@@ -81,7 +82,7 @@ class SoloQuestionView extends StatelessWidget {
     var question = game.currentQuestion;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(context.spacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -97,37 +98,34 @@ class SoloQuestionView extends StatelessWidget {
               Text('${game.player.score} pts', style: textTheme.titleSmall),
             ],
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: context.spacing.lg),
           Row(
             children: [
               Expanded(
                 child: LinearProgressIndicator(
                   value: game.secondsLeft / SoloGame.timeLimitSeconds,
                   minHeight: 8,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(context.spacing.xs),
                   color: lowTime ? colors.error : colors.primary,
                 ),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: context.spacing.md),
               Text(
                 '${game.secondsLeft}s',
-                style: textTheme.titleMedium?.copyWith(
-                  color: lowTime ? colors.error : null,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: textTheme.titleLarge?.copyWith(color: lowTime ? colors.error : null),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          SizedBox(height: context.spacing.xl),
           Text(
             '${question.category} • ${question.difficulty}',
             textAlign: TextAlign.center,
             style: textTheme.labelLarge?.copyWith(color: colors.secondary),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: context.spacing.sm),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(context.spacing.lg),
               child: Text(
                 question.text,
                 textAlign: TextAlign.center,
@@ -135,7 +133,7 @@ class SoloQuestionView extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: context.spacing.md),
           VoiceBar(
             // A new bar for every question reads it, and stops the old one.
             key: ValueKey('voice-${game.currentQuestionIndex}'),
@@ -144,12 +142,15 @@ class SoloQuestionView extends StatelessWidget {
             answered: game.answered,
             onAnswer: game.chooseAnswer,
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: context.spacing.md),
           IgnorePointer(ignoring: game.answered, child: _buildAnswers(context)),
-          const SizedBox(height: 12),
+          SizedBox(height: context.spacing.md),
           // The lifelines can't be used after answering, so the result
           // takes their place, right under the answers.
-          if (game.answered) _buildFeedback(context) else _buildLifelines(),
+          if (game.answered)
+            _buildFeedback(context)
+          else
+            _buildLifelines(context),
         ],
       ),
     );
@@ -164,12 +165,11 @@ class SoloQuestionView extends StatelessWidget {
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
         color: wrong ? colors.error : colors.primary,
-        fontWeight: FontWeight.bold,
       ),
     );
   }
 
-  Widget _buildLifelines() {
+  Widget _buildLifelines(BuildContext context) {
     return Row(
       children: [
         Expanded(
@@ -179,7 +179,7 @@ class SoloQuestionView extends StatelessWidget {
             label: const Text('50/50'),
           ),
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: context.spacing.md),
         Expanded(
           child: OutlinedButton.icon(
             onPressed: game.canUseSkip ? game.useSkip : null,
@@ -208,7 +208,7 @@ class SoloQuestionView extends StatelessWidget {
               : () => game.chooseAnswer(answers[i]),
           icon: _answerIcon(answers[i]),
           label: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: EdgeInsets.symmetric(vertical: context.spacing.md),
             child: AnswerLabel(index: i, answer: answers[i]),
           ),
         ),
@@ -231,7 +231,7 @@ class SoloQuestionView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (Widget button in buttons)
-          Padding(padding: const EdgeInsets.only(bottom: 12), child: button),
+          Padding(padding: EdgeInsets.only(bottom: context.spacing.md), child: button),
       ],
     );
   }

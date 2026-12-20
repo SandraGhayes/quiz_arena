@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/player.dart';
 import '../../models/question.dart';
 import '../../providers/solo_game.dart';
+import '../../theme/app_spacing.dart';
 
 /// End of a solo game: the totals, whether the result was saved, and a
 /// review of every question.
@@ -31,16 +32,14 @@ class SoloResultsView extends StatelessWidget {
         : (player.correctCount * 100 / game.questions.length).round();
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(context.spacing.lg),
       children: [
         Text(
           '${player.score} points',
           textAlign: TextAlign.center,
-          style: textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: textTheme.headlineMedium,
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: context.spacing.lg),
         Wrap(
           alignment: WrapAlignment.center,
           spacing: 8,
@@ -54,20 +53,20 @@ class SoloResultsView extends StatelessWidget {
             _stat(context, 'Total time', _formatTime(player.totalTimeMs)),
           ],
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: context.spacing.md),
         _buildSaveStatus(context),
-        const SizedBox(height: 16),
+        SizedBox(height: context.spacing.lg),
         Text('Your answers', style: textTheme.titleLarge),
-        const SizedBox(height: 8),
+        SizedBox(height: context.spacing.sm),
         for (int i = 0; i < player.answers.length; i++)
           _buildAnswerTile(context, game.questions[i], player.answers[i]),
-        const SizedBox(height: 16),
+        SizedBox(height: context.spacing.lg),
         FilledButton.icon(
           onPressed: onPlayAgain,
           icon: const Icon(Icons.replay),
           label: const Text('Play again'),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: context.spacing.sm),
         OutlinedButton.icon(
           onPressed: onHome,
           icon: const Icon(Icons.home),
@@ -87,7 +86,6 @@ class SoloResultsView extends StatelessWidget {
             TextSpan(
               text: value,
               style: textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.bold,
               ),
             ),
           ],
