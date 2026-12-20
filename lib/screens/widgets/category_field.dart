@@ -36,7 +36,7 @@ class CategoryField extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
           SizedBox(width: context.spacing.md),
-          const Text('Loading categories...'),
+          const Expanded(child: Text('Loading categories...')),
         ],
       );
     }
