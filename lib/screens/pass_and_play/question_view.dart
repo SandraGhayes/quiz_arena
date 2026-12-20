@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/question.dart';
 import '../voice/answer_label.dart';
 import '../voice/voice_bar.dart';
+import '../../theme/app_spacing.dart';
 
 /// One question for pass-and-play and friend challenges.
 ///
@@ -69,7 +70,7 @@ class QuestionView extends StatelessWidget {
     bool lowTime = secondsLeft <= 5;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(context.spacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -85,42 +86,39 @@ class QuestionView extends StatelessWidget {
               Text('$score pts', style: textTheme.titleSmall),
             ],
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: context.spacing.xs),
           Text(
             'Question $questionNumber of $totalQuestions',
             style: textTheme.bodyMedium,
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: context.spacing.lg),
           Row(
             children: [
               Expanded(
                 child: LinearProgressIndicator(
                   value: secondsLeft / timeLimitSeconds,
                   minHeight: 8,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(context.spacing.xs),
                   color: lowTime ? colors.error : colors.primary,
                 ),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: context.spacing.md),
               Text(
                 '${secondsLeft}s',
-                style: textTheme.titleMedium?.copyWith(
-                  color: lowTime ? colors.error : null,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: textTheme.titleLarge?.copyWith(color: lowTime ? colors.error : null),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          SizedBox(height: context.spacing.xl),
           Text(
             '${question.category} • ${question.difficulty}',
             textAlign: TextAlign.center,
             style: textTheme.labelLarge?.copyWith(color: colors.secondary),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: context.spacing.sm),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(context.spacing.lg),
               child: Text(
                 question.text,
                 textAlign: TextAlign.center,
@@ -128,23 +126,21 @@ class QuestionView extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: context.spacing.md),
           VoiceBar(
             question: question,
             answers: question.answers,
             answered: answered,
             onAnswer: onAnswer,
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: context.spacing.md),
           IgnorePointer(ignoring: answered, child: _buildAnswers(context)),
-          const SizedBox(height: 12),
+          SizedBox(height: context.spacing.md),
           if (answered)
             Text(
               _feedbackText(),
               textAlign: TextAlign.center,
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: textTheme.headlineSmall,
             ),
         ],
       ),
@@ -164,7 +160,7 @@ class QuestionView extends StatelessWidget {
           style: _answerStyle(colors, question.answers[i]),
           onPressed: () => onAnswer(question.answers[i]),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: EdgeInsets.symmetric(vertical: context.spacing.md),
             child: AnswerLabel(index: i, answer: question.answers[i]),
           ),
         ),
@@ -187,7 +183,7 @@ class QuestionView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (Widget button in buttons)
-          Padding(padding: const EdgeInsets.only(bottom: 12), child: button),
+          Padding(padding: EdgeInsets.only(bottom: context.spacing.md), child: button),
       ],
     );
   }

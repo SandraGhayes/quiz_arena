@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/player.dart';
 import '../../models/question.dart';
 import '../../providers/pass_and_play_game.dart';
+import '../../theme/app_spacing.dart';
 
 /// End of a pass-and-play match: the winner (or a tie), the standings with
 /// shared ranks, and every player's answer to every question.
@@ -37,18 +38,16 @@ class ResultsView extends StatelessWidget {
     List<Player> ranked = game.rankedPlayers;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(context.spacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Icon(Icons.emoji_events, size: 72, color: colors.tertiary),
-          const SizedBox(height: 8),
+          SizedBox(height: context.spacing.sm),
           Text(
             _title(),
             textAlign: TextAlign.center,
-            style: textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: textTheme.headlineMedium,
           ),
           if (game.winners.length > 1)
             Text(
@@ -56,21 +55,21 @@ class ResultsView extends StatelessWidget {
               textAlign: TextAlign.center,
               style: textTheme.titleMedium,
             ),
-          const SizedBox(height: 24),
+          SizedBox(height: context.spacing.xl),
           Text('Standings', style: textTheme.titleLarge),
-          const SizedBox(height: 8),
+          SizedBox(height: context.spacing.sm),
           ..._buildStandings(ranked, colors, textTheme),
-          const SizedBox(height: 24),
+          SizedBox(height: context.spacing.xl),
           Text('Answers', style: textTheme.titleLarge),
-          const SizedBox(height: 8),
+          SizedBox(height: context.spacing.sm),
           ..._buildAnswerReview(colors, textTheme),
-          const SizedBox(height: 24),
+          SizedBox(height: context.spacing.xl),
           FilledButton.icon(
             onPressed: onPlayAgain,
             icon: const Icon(Icons.replay),
             label: const Text('Play again'),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: context.spacing.md),
           OutlinedButton.icon(
             onPressed: onExit,
             icon: const Icon(Icons.home),
