@@ -8,6 +8,7 @@ import '../../services/question_source.dart';
 import '../../utils/validators.dart';
 import '../widgets/category_field.dart';
 import 'pass_and_play_game_screen.dart';
+import '../../theme/app_spacing.dart';
 
 /// Game setup for pass-and-play: 2-4 player names, category, difficulty
 /// and 5-50 questions.
@@ -123,14 +124,14 @@ class _SetupFormState extends State<_SetupForm> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
             child: Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(context.spacing.lg),
                 children: [
                   Text('Number of players', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   SegmentedButton<int>(
                     segments: const [
                       ButtonSegment(value: 2, label: Text('2')),
@@ -144,12 +145,12 @@ class _SetupFormState extends State<_SetupForm> {
                       });
                     },
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text('Player names', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   for (int i = 0; i < _playerCount; i++)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: EdgeInsets.only(bottom: context.spacing.sm),
                       child: TextFormField(
                         controller: _nameControllers[i],
                         maxLength: maxNameLength,
@@ -163,17 +164,17 @@ class _SetupFormState extends State<_SetupForm> {
                       ),
                     ),
                   if (widget.showCategories) ...[
-                    const SizedBox(height: 16),
+                    SizedBox(height: context.spacing.lg),
                     Text('Category', style: textTheme.titleMedium),
-                    const SizedBox(height: 8),
+                    SizedBox(height: context.spacing.sm),
                     CategoryField(
                       value: _category,
                       onChanged: (value) => setState(() => _category = value),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text('Difficulty', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   SegmentedButton<String>(
                     segments: [
                       for (String difficulty in _difficulties)
@@ -189,9 +190,9 @@ class _SetupFormState extends State<_SetupForm> {
                       });
                     },
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text('Number of questions', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   TextFormField(
                     controller: _countController,
                     keyboardType: TextInputType.number,
@@ -203,14 +204,14 @@ class _SetupFormState extends State<_SetupForm> {
                     ),
                     validator: validateQuestionCount,
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text(
                     'Everyone answers the same questions on their own turn. '
                     'If two players have the same score, the one with the '
                     'faster total time wins.',
                     style: textTheme.bodyMedium,
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   FilledButton.icon(
                     onPressed: _startGame,
                     icon: const Icon(Icons.play_arrow),

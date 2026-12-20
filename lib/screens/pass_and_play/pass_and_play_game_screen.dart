@@ -5,6 +5,7 @@ import '../../providers/pass_and_play_game.dart';
 import 'handoff_view.dart';
 import 'question_view.dart';
 import 'results_view.dart';
+import '../../theme/app_spacing.dart';
 
 /// Shows the right view for the current phase of the PassAndPlayGame.
 /// Pressing back during a match asks before quitting.
@@ -54,7 +55,7 @@ class PassAndPlayGameScreen extends StatelessWidget {
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
+              constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
               child: _buildBody(context, game),
             ),
           ),
@@ -105,18 +106,18 @@ class PassAndPlayGameScreen extends StatelessWidget {
   Widget _buildError(BuildContext context, PassAndPlayGame game) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(context.spacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.error_outline,
                 size: 64, color: Theme.of(context).colorScheme.error),
-            const SizedBox(height: 16),
+            SizedBox(height: context.spacing.lg),
             Text(
               game.errorMessage ?? 'Something went wrong.',
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: context.spacing.xl),
             FilledButton(
               onPressed: game.restart,
               child: const Text('Try again'),
