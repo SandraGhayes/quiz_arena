@@ -117,7 +117,7 @@ class SoloResultsView extends StatelessWidget {
         );
       case SaveState.saved:
         return Text(
-          'Saved to your history and the leaderboards.',
+          game.savedMessage ?? 'Saved to your history and the leaderboards.',
           textAlign: TextAlign.center,
           style: textTheme.bodyMedium,
         );

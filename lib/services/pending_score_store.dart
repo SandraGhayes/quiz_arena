@@ -81,6 +81,16 @@ class PendingScoreStore {
     return rows.first['total'] as int;
   }
 
+  Future<int> pendingPoints(String uid) async {
+    final db = await _database();
+    final rows = await db.rawQuery(
+      'SELECT COALESCE(SUM(m.points), 0) AS points FROM pending_scores p '
+      'JOIN matches m ON m.id = p.match_id WHERE p.uid = ?',
+      [uid],
+    );
+    return rows.first['points'] as int;
+  }
+
   SoloGameSummary _toSummary(Map<String, Object?> row) {
     return SoloGameSummary(
       gameId: row['id'] as String,

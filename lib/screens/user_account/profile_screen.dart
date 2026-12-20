@@ -3,11 +3,71 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../services/pending_score_store.dart';
+import '../../services/score_sync.dart';
 import 'edit_profile_screen.dart';
 import 'sign_up.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  int? _pendingPoints;
+  String? _pointsError;
+  Future<void>? _refreshing;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _refreshProfile();
+    });
+  }
+
+  Future<void> _refreshProfile() {
+    return _refreshing ??= _loadProfile().whenComplete(() {
+      _refreshing = null;
+    });
+  }
+
+  Future<void> _loadProfile() async {
+    final auth = context.read<AuthViewModel>();
+    final uid = auth.currentUser?.uid;
+    if (uid == null) return;
+    final profile = context.read<ProfileProvider>();
+    final store = Provider.of<PendingScoreStore?>(context, listen: false);
+    final sync = Provider.of<ScoreSync?>(context, listen: false);
+    try {
+      if (store != null) {
+        final pendingPoints = await store.pendingPoints(uid);
+        if (!mounted || auth.currentUser?.uid != uid) return;
+        setState(() {
+          _pendingPoints = pendingPoints;
+          _pointsError = null;
+        });
+
+        if (!auth.isGuest && pendingPoints > 0 && sync != null) {
+          await sync.syncNow();
+          if (!mounted || auth.currentUser?.uid != uid) return;
+          final remainingPoints = await store.pendingPoints(uid);
+          if (!mounted || auth.currentUser?.uid != uid) return;
+          setState(() => _pendingPoints = remainingPoints);
+        }
+      }
+    } catch (_) {
+      if (mounted && auth.currentUser?.uid == uid) {
+        setState(
+          () => _pointsError = 'Could not read points saved on this device.',
+        );
+      }
+    } finally {
+      if (mounted && auth.currentUser?.uid == uid) await profile.refresh();
+    }
+  }
 
   Future<void> _editProfile(
     BuildContext context,
@@ -41,6 +101,8 @@ class ProfileScreen extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Account created successfully.')),
     );
+    await _refreshing;
+    if (mounted) await _refreshProfile();
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
@@ -103,11 +165,20 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthViewModel>();
     final profile = context.watch<ProfileProvider>();
+    final player = profile.profile;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final localizations = MaterialLocalizations.of(context);
     final message = profile.errorMessage;
     final isGuest = auth.isGuest;
+    int? totalPoints = player?.totalPoints;
+    if (isGuest && _pendingPoints != null) {
+      totalPoints = (totalPoints ?? 0) + _pendingPoints!;
+    }
     final isLoading = auth.isLoading;
     final email = auth.currentUser?.email ?? '';
-    final savedName = profile.profile?.nickname;
+    final joinedAt = player?.createdAt;
+    final savedName = player?.nickname;
     final nickname = savedName != null && savedName.isNotEmpty
         ? savedName
         : isGuest
@@ -117,74 +188,149 @@ class ProfileScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Center(
-                    child: CircleAvatar(
-                      radius: 36,
-                      child: Icon(Icons.person, size: 40),
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: RefreshIndicator(
+              onRefresh: _refreshProfile,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: CircleAvatar(
+                        radius: 32,
+                        backgroundColor: colors.primaryContainer,
+                        foregroundColor: colors.onPrimaryContainer,
+                        child: const Icon(Icons.person_outline, size: 32),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    nickname,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 16),
-                  ListTile(
-                    title: const Text('Email'),
-                    subtitle: Text(email.isEmpty ? 'Not registered' : email),
-                  ),
-                  ListTile(
-                    title: const Text('Account type'),
-                    subtitle: Text(isGuest ? 'Guest' : 'Registered'),
-                  ),
-                  const SizedBox(height: 16),
-                  if (profile.isLoading)
-                    const Center(child: CircularProgressIndicator()),
-                  if (message != null) ...[
-                    Text(message, textAlign: TextAlign.center),
-                    TextButton(
-                      onPressed: profile.refresh,
-                      child: const Text('Try again'),
+                    const SizedBox(height: 12),
+                    Text(
+                      nickname,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Chip(
+                        label: Text(isGuest ? 'Guest' : 'Registered'),
+                      ),
+                    ),
+                    if (totalPoints != null) ...[
+                      const SizedBox(height: 16),
+                      Card(
+                        margin: EdgeInsets.zero,
+                        color: colors.primaryContainer,
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          leading: Icon(
+                            Icons.stars_outlined,
+                            color: colors.onPrimaryContainer,
+                          ),
+                          title: Text(
+                            localizations.formatDecimal(totalPoints),
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              color: colors.onPrimaryContainer,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Total earned points',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onPrimaryContainer,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (!isGuest && (_pendingPoints ?? 0) > 0)
+                      Text(
+                        '${localizations.formatDecimal(_pendingPoints!)} points pending sync',
+                        textAlign: TextAlign.center,
+                      ),
+                    if (!isGuest && (email.isNotEmpty || joinedAt != null)) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        margin: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            if (email.isNotEmpty)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.email_outlined),
+                                title: const Text('Email'),
+                                subtitle: Text(email),
+                              ),
+                            if (email.isNotEmpty && joinedAt != null)
+                              const Divider(height: 1),
+                            if (joinedAt != null)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(
+                                  Icons.calendar_today_outlined,
+                                ),
+                                title: const Text('Member since'),
+                                subtitle: Text(
+                                  localizations.formatShortDate(
+                                    joinedAt.toLocal(),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    if (profile.isLoading)
+                      const Center(child: CircularProgressIndicator()),
+                    if (message != null || _pointsError != null) ...[
+                      if (message != null)
+                        Text(message, textAlign: TextAlign.center),
+                      if (_pointsError != null)
+                        Text(_pointsError!, textAlign: TextAlign.center),
+                      TextButton(
+                        onPressed: _refreshProfile,
+                        child: const Text('Try again'),
+                      ),
+                    ],
+                    if (isGuest)
+                      FilledButton(
+                        onPressed: isLoading
+                            ? null
+                            : () => _openGuestUpgrade(context),
+                        child: const Text('Create Account'),
+                      )
+                    else if (auth.currentUser != null &&
+                        player?.isComplete == true)
+                      FilledButton(
+                        onPressed: isLoading
+                            ? null
+                            : () => _editProfile(context, nickname, email),
+                        child: const Text('Edit Profile'),
+                      ),
+                    OutlinedButton(
+                      onPressed: isLoading
+                          ? null
+                          : () => _confirmLogout(context),
+                      child: isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: 'Logging out',
+                              ),
+                            )
+                          : const Text('Logout'),
                     ),
                   ],
-                  if (isGuest)
-                    FilledButton(
-                      onPressed: isLoading
-                          ? null
-                          : () => _openGuestUpgrade(context),
-                      child: const Text('Create Account'),
-                    )
-                  else if (auth.currentUser != null &&
-                      profile.profile?.isComplete == true)
-                    FilledButton(
-                      onPressed: isLoading
-                          ? null
-                          : () => _editProfile(context, nickname, email),
-                      child: const Text('Edit Profile'),
-                    ),
-                  OutlinedButton(
-                    onPressed: isLoading ? null : () => _confirmLogout(context),
-                    child: isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              semanticsLabel: 'Logging out',
-                            ),
-                          )
-                        : const Text('Logout'),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

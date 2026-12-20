@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -67,6 +68,10 @@ void main() {
   ScoreSync scoreSync = ScoreSync(
     store: pendingScores,
     createUploader: FirestoreSoloResultSaver.new,
+    canUpload: (uid) {
+      final user = FirebaseAuth.instance.currentUser;
+      return user != null && !user.isAnonymous && user.uid == uid;
+    },
   );
 
   runApp(

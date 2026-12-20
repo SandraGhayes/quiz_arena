@@ -10,12 +10,14 @@ class OfflineFirstSoloResultSaver implements SoloResultSaver {
   final SoloResultSaver _online;
   final PendingScoreStore _store;
   final Duration uploadTimeout;
+  final bool localOnly;
   final Future<void> Function()? _afterUpload;
 
   OfflineFirstSoloResultSaver({
     required this._online,
     required this._store,
     this.uploadTimeout = const Duration(seconds: 10),
+    this.localOnly = false,
     this._afterUpload,
   });
 
@@ -25,6 +27,7 @@ class OfflineFirstSoloResultSaver implements SoloResultSaver {
   @override
   Future<void> save(SoloGameSummary summary) async {
     await _store.add(summary);
+    if (localOnly) return;
     try {
       await _online.save(summary).timeout(uploadTimeout);
       await _store.remove(summary.gameId);
