@@ -261,10 +261,13 @@ void main() {
 
       expect(find.text('300 pts'), findsOneWidget);
       expect(find.text('500 pts'), findsOneWidget);
+      expect(find.textContaining('3/5 correct'), findsNWidgets(2));
+      expect(find.textContaining('Saved on this phone'), findsNothing);
       await tester.tap(find.text('Stats'));
       await tester.pumpAndSettle();
       expect(find.text('800 pts'), findsOneWidget);
       expect(find.text('6 of 10'), findsOneWidget);
+      expect(find.textContaining('Saved on this phone'), findsNothing);
     });
 
     testWidgets('shows the match history and the stats', (tester) async {
@@ -284,7 +287,7 @@ void main() {
 
       expect(find.text('Challenge vs Alice'), findsOneWidget);
       expect(find.textContaining('Won · 4/5 correct'), findsOneWidget);
-      expect(find.textContaining('3/12/2026 18:05'), findsOneWidget);
+      expect(find.textContaining('03 Dec 2026, 6:05 PM'), findsOneWidget);
       expect(find.text('Solo game'), findsOneWidget);
       expect(find.text('400 pts'), findsOneWidget);
 
@@ -388,10 +391,7 @@ void main() {
 
       expect(find.text('No games yet this week'), findsOneWidget);
       expect(find.textContaining('No scores yet'), findsOneWidget);
-      expect(
-        find.text('Best game in week ${LeaderboardService.currentWeekKey()}'),
-        findsOneWidget,
-      );
+      expect(find.text('Best score this week'), findsOneWidget);
     });
 
     testWidgets("guests see the board but aren't ranked", (tester) async {
@@ -403,6 +403,7 @@ void main() {
       );
 
       expect(find.text('800 pts'), findsOneWidget);
+      expect(find.textContaining('Sign up to get ranked'), findsOneWidget);
       expect(find.text('Your rank: #2'), findsNothing);
       expect(find.text('Ann'), findsOneWidget);
 

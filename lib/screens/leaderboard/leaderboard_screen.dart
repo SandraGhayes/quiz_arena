@@ -129,9 +129,7 @@ class _LeaderboardView extends StatelessWidget {
           guestPoints: provider.guestWeeklyPoints,
           hasError: provider.hasError,
           isLoading: provider.isLoading,
-          subtitle: isGuest
-              ? 'Best game this week'
-              : 'Best game in week ${provider.weekKey}',
+          subtitle: 'Best score this week',
           noRankText: 'No games yet this week',
           onRefresh: provider.load,
           onUpgrade: onUpgrade,
@@ -200,7 +198,7 @@ class _LeaderboardTab extends StatelessWidget {
                       : 'Guest points unavailable')
                 : '$guestPoints pts',
           ),
-          subtitle: Text('$subtitle\nSaved here · Unranked'),
+          subtitle: Text('$subtitle\nSign up to get ranked'),
           isThreeLine: true,
           trailing: TextButton(
             onPressed: onUpgrade,

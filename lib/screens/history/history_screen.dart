@@ -92,9 +92,7 @@ class _HistoryView extends StatelessWidget {
         if (provider.isOffline)
           MaterialBanner(
             leading: const Icon(Icons.cloud_off),
-            content: const Text(
-              "You're offline. Showing the games saved on this phone.",
-            ),
+            content: const Text("You're offline."),
             actions: [
               TextButton(onPressed: provider.load, child: const Text('Retry')),
             ],
@@ -125,8 +123,25 @@ class _HistoryList extends StatelessWidget {
     if (date == null) {
       return '';
     }
-    String minute = date.minute.toString().padLeft(2, '0');
-    return '${date.day}/${date.month}/${date.year} ${date.hour}:$minute';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final day = date.day.toString().padLeft(2, '0');
+    final hour = (date.hour + 11) % 12 + 1;
+    final minute = date.minute.toString().padLeft(2, '0');
+    final period = date.hour < 12 ? 'AM' : 'PM';
+    return '$day ${months[date.month - 1]} ${date.year}, $hour:$minute $period';
   }
 
   IconData _iconFor(GameResult result) {
@@ -168,14 +183,15 @@ class _HistoryList extends StatelessWidget {
             String title = result.isChallenge
                 ? 'Challenge vs ${result.opponentNickname ?? 'friend'}'
                 : 'Solo game';
+            final date = _formatDate(result.createdAt);
             return Card(
               child: ListTile(
                 leading: Icon(_iconFor(result)),
                 title: Text(title),
                 subtitle: Text(
-                  '${isGuest ? 'Saved on this phone' : result.resultText} · '
-                  '${result.correct}/${result.totalQuestions} correct\n'
-                  '${_formatDate(result.createdAt)}',
+                  '${isGuest ? '' : '${result.resultText} · '}'
+                  '${result.correct}/${result.totalQuestions} correct'
+                  '${date.isEmpty ? '' : '\n$date'}',
                 ),
                 isThreeLine: true,
                 trailing: Text('${result.points} pts'),
@@ -211,7 +227,6 @@ class _StatsView extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.stars_outlined),
                       title: const Text('Points earned'),
-                      subtitle: const Text('Saved on this phone'),
                       trailing: Text('${stats.totalPoints} pts'),
                     ),
                     _row('Games played', '${stats.gamesPlayed}'),
