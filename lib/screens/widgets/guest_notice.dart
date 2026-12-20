@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../user_account/sign_up.dart';
+import '../../theme/app_spacing.dart';
 
 /// Shown to guests on screens that need a real account (challenges,
 /// rankings, history). The button turns the guest into a normal account
@@ -17,20 +18,20 @@ class GuestNotice extends StatelessWidget {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(context.spacing.xl),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
+          constraints: BoxConstraints(maxWidth: context.spacing.formWidth),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 64),
-              const SizedBox(height: 16),
+              SizedBox(height: context.spacing.lg),
               Text(
                 message,
                 textAlign: TextAlign.center,
                 style: textTheme.bodyLarge,
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: context.spacing.xl),
               FilledButton.icon(
                 onPressed: () {
                   Navigator.of(context).push(
