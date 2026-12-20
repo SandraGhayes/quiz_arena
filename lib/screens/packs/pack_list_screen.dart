@@ -179,7 +179,10 @@ class _PackListView extends StatelessWidget {
           children: [
             Text(list.error!, textAlign: TextAlign.center),
             SizedBox(height: context.spacing.md),
-            OutlinedButton(onPressed: list.load, child: const Text('Try again')),
+            OutlinedButton(
+              onPressed: list.load,
+              child: const Text('Try again'),
+            ),
           ],
         ),
       );
@@ -202,7 +205,12 @@ class _PackListView extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: list.load,
       child: ListView.builder(
-        padding: EdgeInsets.fromLTRB(context.spacing.lg, context.spacing.lg, context.spacing.lg, context.spacing.xxl * 3),
+        padding: EdgeInsets.fromLTRB(
+          context.spacing.lg,
+          context.spacing.lg,
+          context.spacing.lg,
+          context.spacing.xxl * 3,
+        ),
         itemCount: list.packs.length,
         itemBuilder: (context, index) {
           QuestionPack pack = list.packs[index];

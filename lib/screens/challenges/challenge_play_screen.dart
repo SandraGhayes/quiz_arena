@@ -16,7 +16,8 @@ class ChallengePlayScreen extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Quit challenge?'),
         content: const Text(
-            'Your score so far will be sent and the rest counts as unanswered.'),
+          'Your score so far will be sent and the rest counts as unanswered.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -35,7 +36,8 @@ class ChallengePlayScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ChallengeGame game = context.watch<ChallengeGame>();
-    bool canLeave = game.phase == ChallengePhase.ready ||
+    bool canLeave =
+        game.phase == ChallengePhase.ready ||
         game.phase == ChallengePhase.submitted ||
         game.phase == ChallengePhase.savedOffline ||
         game.phase == ChallengePhase.error;
@@ -59,7 +61,9 @@ class ChallengePlayScreen extends StatelessWidget {
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
+              constraints: BoxConstraints(
+                maxWidth: context.spacing.contentWidth,
+              ),
               child: _buildBody(context, game),
             ),
           ),
@@ -247,8 +251,11 @@ class ChallengePlayScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline,
-                size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(
+              Icons.error_outline,
+              size: 64,
+              color: Theme.of(context).colorScheme.error,
+            ),
             SizedBox(height: context.spacing.lg),
             Text(
               game.errorMessage ?? 'Something went wrong.',

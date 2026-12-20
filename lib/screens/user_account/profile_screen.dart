@@ -197,7 +197,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onRefresh: _refreshProfile,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(context.spacing.xl, context.spacing.lg, context.spacing.xl, context.spacing.xl),
+                padding: EdgeInsets.fromLTRB(
+                  context.spacing.xl,
+                  context.spacing.lg,
+                  context.spacing.xl,
+                  context.spacing.xl,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

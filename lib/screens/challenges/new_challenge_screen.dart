@@ -25,8 +25,9 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _nicknameController = TextEditingController();
-  final TextEditingController _countController =
-      TextEditingController(text: '5');
+  final TextEditingController _countController = TextEditingController(
+    text: '5',
+  );
 
   String? _category;
   String? _difficulty;

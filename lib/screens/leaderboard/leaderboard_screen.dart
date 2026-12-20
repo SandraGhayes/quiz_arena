@@ -198,7 +198,12 @@ class _LeaderboardTab extends StatelessWidget {
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(context.spacing.lg, 0, context.spacing.lg, context.spacing.lg),
+      padding: EdgeInsets.fromLTRB(
+        context.spacing.lg,
+        0,
+        context.spacing.lg,
+        context.spacing.lg,
+      ),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         TextTheme textTheme = Theme.of(context).textTheme;

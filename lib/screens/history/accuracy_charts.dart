@@ -107,20 +107,16 @@ class RecentAccuracyChart extends StatelessWidget {
                 showTitles: true,
                 reservedSize: 40,
                 interval: 25,
-                getTitlesWidget: (value, meta) => Text(
-                  '${value.toInt()}%',
-                  style: textTheme.bodySmall,
-                ),
+                getTitlesWidget: (value, meta) =>
+                    Text('${value.toInt()}%', style: textTheme.bodySmall),
               ),
             ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
                 interval: 1,
-                getTitlesWidget: (value, meta) => Text(
-                  '${value.toInt() + 1}',
-                  style: textTheme.bodySmall,
-                ),
+                getTitlesWidget: (value, meta) =>
+                    Text('${value.toInt() + 1}', style: textTheme.bodySmall),
               ),
             ),
           ),

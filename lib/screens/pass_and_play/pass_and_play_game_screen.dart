@@ -55,7 +55,9 @@ class PassAndPlayGameScreen extends StatelessWidget {
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
+              constraints: BoxConstraints(
+                maxWidth: context.spacing.contentWidth,
+              ),
               child: _buildBody(context, game),
             ),
           ),
@@ -82,7 +84,8 @@ class PassAndPlayGameScreen extends StatelessWidget {
       case GamePhase.playing:
         return QuestionView(
           key: ValueKey(
-              '${game.currentPlayerIndex}-${game.currentQuestionIndex}'),
+            '${game.currentPlayerIndex}-${game.currentQuestionIndex}',
+          ),
           playerName: game.currentPlayer.name,
           question: game.currentQuestion,
           questionNumber: game.currentQuestionIndex + 1,
@@ -110,8 +113,11 @@ class PassAndPlayGameScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline,
-                size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(
+              Icons.error_outline,
+              size: 64,
+              color: Theme.of(context).colorScheme.error,
+            ),
             SizedBox(height: context.spacing.lg),
             Text(
               game.errorMessage ?? 'Something went wrong.',

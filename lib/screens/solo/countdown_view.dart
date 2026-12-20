@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_spacing.dart';
 
 /// Full-screen 3, 2, 1, Go! before the first question. SoloGame owns the
@@ -31,9 +32,8 @@ class CountdownView extends StatelessWidget {
             child: FittedBox(
               child: Text(
                 text,
-                style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                  color: colors.primary,
-                ),
+                style: Theme.of(context).textTheme.displayLarge
+                    ?.copyWith(color: colors.primary),
               ),
             ),
           ),

@@ -75,9 +75,7 @@ class _PackQuestionScreenState extends State<PackQuestionScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.question == null ? 'New question' : 'Edit question'),
-        actions: [
-          TextButton(onPressed: _submit, child: const Text('Done')),
-        ],
+        actions: [TextButton(onPressed: _submit, child: const Text('Done'))],
       ),
       body: SafeArea(
         child: Center(
@@ -112,7 +110,9 @@ class _PackQuestionScreenState extends State<PackQuestionScreen> {
                       padding: EdgeInsets.only(top: context.spacing.sm),
                       child: Text(
                         _error!,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
                       ),
                     ),
                 ],
