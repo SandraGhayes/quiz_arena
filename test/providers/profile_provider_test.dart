@@ -56,15 +56,73 @@ void main() {
       expect(provider.errorMessage, isNull);
     },
   );
+
+  test(
+    'guest edits and repeated or stale rename requests are ignored',
+    () async {
+      final service = _ProfileReads();
+      final provider = ProfileProvider(userService: service);
+      addTearDown(provider.dispose);
+      const first = UserProfile(
+        uid: 'first',
+        nickname: 'First',
+        nicknameLower: 'first',
+      );
+      const second = UserProfile(
+        uid: 'second',
+        nickname: 'Second',
+        nicknameLower: 'second',
+      );
+
+      provider.setSession('first', isGuest: true);
+      service.reads['first']!.complete(first);
+      await Future<void>.value();
+      expect(await provider.updateNickname('Updated'), isFalse);
+      expect(
+        provider.updateErrorMessage,
+        'Create an account to edit your profile.',
+      );
+      expect(service.updateCalls, 0);
+
+      provider.setSession('first');
+      final pending = provider.updateNickname('Updated');
+      expect(provider.isUpdating, isTrue);
+      expect(await provider.updateNickname('Again'), isFalse);
+      expect(service.updateCalls, 1);
+
+      provider.setSession('second');
+      service.reads['second']!.complete(second);
+      await Future<void>.value();
+      service.update.complete(
+        const UserProfile(
+          uid: 'first',
+          nickname: 'Updated',
+          nicknameLower: 'updated',
+        ),
+      );
+      expect(await pending, isFalse);
+      expect(provider.profile, same(second));
+      expect(provider.isUpdating, isFalse);
+      expect(provider.updateErrorMessage, isNull);
+    },
+  );
 }
 
 class _ProfileReads extends UserService {
   final reads = <String, Completer<UserProfile?>>{};
+  final update = Completer<UserProfile>();
+  int updateCalls = 0;
 
   @override
   Future<UserProfile?> getUser(String uid, {bool includeIncomplete = false}) {
     final result = Completer<UserProfile?>();
     reads[uid] = result;
     return result.future;
+  }
+
+  @override
+  Future<UserProfile> updateNickname(String uid, String nickname) {
+    updateCalls++;
+    return update.future;
   }
 }

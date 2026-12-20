@@ -33,6 +33,13 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     super.dispose();
   }
 
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    FocusScope.of(context).unfocus();
+    await context.read<ProfileProvider>().save(_nickname.text.trim());
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = context.watch<ProfileProvider>();
@@ -68,14 +75,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                       ),
                       const SizedBox(height: 16),
                       FilledButton(
-                        onPressed: busy
-                            ? null
-                            : () {
-                                if (_formKey.currentState!.validate()) {
-                                  FocusScope.of(context).unfocus();
-                                  profile.save(_nickname.text.trim());
-                                }
-                              },
+                        onPressed: busy ? null : _submit,
                         child: const Text('Save Profile'),
                       ),
                     ] else ...[

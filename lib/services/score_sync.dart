@@ -11,6 +11,7 @@ class ScoreSync {
   final PendingScoreStore _store;
   final SoloResultSaver Function() _createUploader;
   final Duration uploadTimeout;
+  final bool Function(String uid)? canUpload;
 
   SoloResultSaver? _uploader;
   Future<int>? _running;
@@ -21,6 +22,7 @@ class ScoreSync {
     required this._store,
     required this._createUploader,
     this.uploadTimeout = const Duration(seconds: 10),
+    this.canUpload,
   });
 
   void start(Stream<List<ConnectivityResult>> connectivityChanges) {
@@ -68,6 +70,7 @@ class ScoreSync {
     int uploaded = 0;
     for (SoloGameSummary summary in pending) {
       try {
+        if (canUpload?.call(summary.uid) == false) continue;
         SoloResultSaver uploader = _uploader ??= _createUploader();
         await uploader.save(summary).timeout(uploadTimeout);
         await _store.remove(summary.gameId);

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quiz_arena/services/offline_first_solo_result_saver.dart';
 import 'package:quiz_arena/services/pending_score_store.dart';
 import 'package:quiz_arena/services/score_sync.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -58,6 +59,41 @@ void main() {
     expect(uploaded, 2);
     expect(uploader.uploaded.map((s) => s.gameId), ['g1', 'g2']);
     expect(await store.count(), 0);
+  });
+
+  test('guest points stay local until the same UID upgrades', () async {
+    const guestUid = 'guest-uid';
+    final saver = OfflineFirstSoloResultSaver(
+      online: uploader,
+      store: store,
+      localOnly: true,
+    );
+    var registered = false;
+    final guestSync = ScoreSync(
+      store: store,
+      createUploader: () => uploader,
+      canUpload: (uid) => registered && uid == guestUid,
+    );
+    addTearDown(guestSync.dispose);
+
+    await saver.save(makeSummary('guest-game', uid: guestUid));
+    await saver.save(makeSummary('guest-game', uid: guestUid));
+    await store.add(makeSummary('other-game'));
+    expect(await store.pendingPoints(guestUid), 420);
+    expect(await guestSync.syncNow(), 0);
+    expect(uploader.attempts, 0);
+
+    registered = true;
+    uploader.offline = true;
+    expect(await guestSync.syncNow(), 0);
+    expect(await store.pendingPoints(guestUid), 420);
+
+    uploader.offline = false;
+    expect(await guestSync.syncNow(), 1);
+    expect(uploader.uploaded.single.uid, guestUid);
+    expect(uploader.uploaded.single.points, 420);
+    expect(await store.pendingPoints(guestUid), 0);
+    expect(await store.pendingPoints('user-1'), 420);
   });
 
   test('keeps scores that fail and uploads them on a later sync', () async {

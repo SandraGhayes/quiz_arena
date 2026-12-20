@@ -73,12 +73,12 @@ class _SetupFormState extends State<_SetupForm> {
     String? difficulty = _difficulty == _any ? null : _difficulty;
     QuestionSource questionSource = context.read<QuestionSource>();
 
-    // Guests and anonymous players get no saved results.
     AuthViewModel? auth = Provider.of<AuthViewModel?>(context, listen: false);
     var user = auth?.currentUser;
-    String? uid = (user == null || user.isAnonymous) ? null : user.uid;
+    final isGuest = user?.isAnonymous ?? false;
+    final uid = user?.uid;
 
-    SoloResultSaver? resultSaver = uid == null ? null : _createResultSaver();
+    final resultSaver = uid == null ? null : _createResultSaver(isGuest);
 
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -90,6 +90,9 @@ class _SetupFormState extends State<_SetupForm> {
             difficulty: difficulty,
             uid: uid,
             resultSaver: resultSaver,
+            savedMessage: isGuest
+                ? 'Saved on this device. Create an account to sync your points.'
+                : null,
           )..start(),
           child: const SoloGameScreen(),
         ),
@@ -97,20 +100,20 @@ class _SetupFormState extends State<_SetupForm> {
     );
   }
 
-  SoloResultSaver _createResultSaver() {
-    SoloResultSaver online = widget.createResultSaver();
+  SoloResultSaver? _createResultSaver(bool isGuest) {
     PendingScoreStore? store = Provider.of<PendingScoreStore?>(
       context,
       listen: false,
     );
     if (store == null) {
-      return online;
+      return isGuest ? null : widget.createResultSaver();
     }
     ScoreSync? scoreSync = Provider.of<ScoreSync?>(context, listen: false);
     return OfflineFirstSoloResultSaver(
-      online: online,
+      online: widget.createResultSaver(),
       store: store,
       afterUpload: scoreSync?.syncNow,
+      localOnly: isGuest,
     );
   }
 
