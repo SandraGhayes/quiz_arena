@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../models/daily_challenge.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/solo_game.dart';
 import '../../services/api_question_source.dart';
@@ -11,6 +12,7 @@ import '../../services/question_source.dart';
 import '../../services/score_sync.dart';
 import '../../services/solo_result_saver.dart';
 import '../../services/sound_service.dart';
+import '../../theme/app_spacing.dart';
 import '../../utils/validators.dart';
 import 'solo_game_screen.dart';
 
@@ -19,7 +21,16 @@ class GameSetupScreen extends StatelessWidget {
   const GameSetupScreen({
     super.key,
     this.createResultSaver = FirestoreSoloResultSaver.new,
+    this.daily,
+    this.onDailyFinished,
   });
+
+  /// Set when the game is today's daily challenge. The category and the
+  /// number of questions are then fixed, so only a Start button is shown.
+  final DailyChallenge? daily;
+
+  /// Called once when the daily challenge game is finished.
+  final VoidCallback? onDailyFinished;
 
   /// Tests pass a fake here, so they don't need Firebase.
   final SoloResultSaver Function() createResultSaver;
@@ -31,15 +42,25 @@ class GameSetupScreen extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (context) =>
           CategoriesProvider(context.read<ApiQuestionSource>())..load(),
-      child: _SetupForm(createResultSaver: createResultSaver),
+      child: _SetupForm(
+        createResultSaver: createResultSaver,
+        daily: daily,
+        onDailyFinished: onDailyFinished,
+      ),
     );
   }
 }
 
 class _SetupForm extends StatefulWidget {
-  const _SetupForm({required this.createResultSaver});
+  const _SetupForm({
+    required this.createResultSaver,
+    this.daily,
+    this.onDailyFinished,
+  });
 
   final SoloResultSaver Function() createResultSaver;
+  final DailyChallenge? daily;
+  final VoidCallback? onDailyFinished;
 
   @override
   State<_SetupForm> createState() => _SetupFormState();
@@ -67,11 +88,18 @@ class _SetupFormState extends State<_SetupForm> {
       difficulty[0].toUpperCase() + difficulty.substring(1);
 
   void _startGame() {
-    if (!_formKey.currentState!.validate()) {
+    DailyChallenge? daily = widget.daily;
+    // The daily challenge has no form to check.
+    if (daily == null && !_formKey.currentState!.validate()) {
       return;
     }
-    int questionCount = int.parse(_countController.text.trim());
-    String? difficulty = _difficulty == _any ? null : _difficulty;
+    int questionCount = daily != null
+        ? DailyChallenge.questionCount
+        : int.parse(_countController.text.trim());
+    String? category = daily != null ? daily.category : _category;
+    String? difficulty = _difficulty == _any || daily != null
+        ? null
+        : _difficulty;
     QuestionSource questionSource = context.read<QuestionSource>();
 
     AuthViewModel? auth = Provider.of<AuthViewModel?>(context, listen: false);
@@ -84,22 +112,39 @@ class _SetupFormState extends State<_SetupForm> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => ChangeNotifierProvider(
-          create: (context) => SoloGame(
-            questionSource: questionSource,
-            questionCount: questionCount,
-            category: _category,
-            difficulty: difficulty,
-            uid: uid,
-            resultSaver: resultSaver,
-            sounds: Provider.of<SoundService?>(context, listen: false),
-            savedMessage: isGuest
-                ? 'Saved on this device. Create an account to sync your points.'
-                : null,
-          )..start(),
+          create: (context) {
+            SoloGame game = SoloGame(
+              questionSource: questionSource,
+              questionCount: questionCount,
+              category: category,
+              difficulty: difficulty,
+              uid: uid,
+              resultSaver: resultSaver,
+              sounds: Provider.of<SoundService?>(context, listen: false),
+              savedMessage: isGuest
+                  ? 'Saved on this device. Create an account to sync your points.'
+                  : null,
+            );
+            if (daily != null) {
+              _reportDailyFinished(game);
+            }
+            return game..start();
+          },
           child: const SoloGameScreen(),
         ),
       ),
     );
+  }
+
+  /// Tells the home screen once that the daily challenge game is finished.
+  void _reportDailyFinished(SoloGame game) {
+    bool reported = false;
+    game.addListener(() {
+      if (!reported && game.phase == SoloPhase.finished) {
+        reported = true;
+        widget.onDailyFinished?.call();
+      }
+    });
   }
 
   SoloResultSaver? _createResultSaver(bool isGuest) {
@@ -122,6 +167,10 @@ class _SetupFormState extends State<_SetupForm> {
   @override
   Widget build(BuildContext context) {
     TextTheme textTheme = Theme.of(context).textTheme;
+    DailyChallenge? daily = widget.daily;
+    if (daily != null) {
+      return _buildDaily(context, daily);
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Solo game')),
@@ -187,6 +236,51 @@ class _SetupFormState extends State<_SetupForm> {
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Today's daily challenge: nothing to choose, just read and start.
+  Widget _buildDaily(BuildContext context, DailyChallenge daily) {
+    ThemeData theme = Theme.of(context);
+    AppSpacing spacing = context.spacing;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Daily challenge')),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: spacing.contentWidth),
+            child: ListView(
+              padding: spacing.page,
+              shrinkWrap: true,
+              children: [
+                Icon(Icons.today, size: 64, color: theme.colorScheme.primary),
+                SizedBox(height: spacing.lg),
+                Text(
+                  daily.categoryLabel,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall,
+                ),
+                SizedBox(height: spacing.sm),
+                Text(
+                  '${DailyChallenge.questionCount} questions, any difficulty. '
+                  'You have ${SoloGame.timeLimitSeconds} seconds per question. '
+                  'Finish it to keep your streak going.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                SizedBox(height: spacing.xl),
+                FilledButton.icon(
+                  key: const ValueKey('startDaily'),
+                  onPressed: _startGame,
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('Start daily challenge'),
+                ),
+              ],
             ),
           ),
         ),
