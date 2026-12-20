@@ -27,6 +27,17 @@ class SettingsScreen extends StatelessWidget {
             child: ListView(
               padding: EdgeInsets.symmetric(vertical: spacing.lg),
               children: [
+                if (settings.saveFailed)
+                  Padding(
+                    padding: EdgeInsets.all(spacing.lg),
+                    child: Text(
+                      'Your choices could not be saved on this device. '
+                      'They will be lost when the app closes.',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ),
                 _SectionTitle('Appearance'),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: spacing.lg),
@@ -63,17 +74,40 @@ class SettingsScreen extends StatelessWidget {
                   value: settings.settings.soundEffects,
                   onChanged: settings.setSoundEffects,
                 ),
-                if (settings.saveFailed)
-                  Padding(
-                    padding: EdgeInsets.all(spacing.lg),
-                    child: Text(
-                      'Your choices could not be saved on this device. '
-                      'They will be lost when the app closes.',
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: colors.error,
-                      ),
-                    ),
+                SizedBox(height: spacing.xl),
+                _SectionTitle('Voice'),
+                SwitchListTile(
+                  key: const ValueKey('readAloudSwitch'),
+                  title: const Text('Read questions aloud'),
+                  subtitle: const Text(
+                    'Reads each question and its answers when it appears. '
+                    'The timer keeps running.',
                   ),
+                  value: settings.settings.readAloud,
+                  onChanged: settings.setReadAloud,
+                ),
+                SwitchListTile(
+                  key: const ValueKey('voiceAnswersSwitch'),
+                  title: const Text('Answer by voice'),
+                  subtitle: const Text(
+                    'Shows a microphone button. Say A, B, C, D or the answer.',
+                  ),
+                  value: settings.settings.voiceAnswers,
+                  onChanged: settings.setVoiceAnswers,
+                ),
+                ListTile(
+                  title: const Text('Reading speed'),
+                  subtitle: Slider(
+                    key: const ValueKey('speechRateSlider'),
+                    min: 0.2,
+                    max: 1,
+                    divisions: 8,
+                    label: _rateName(settings.settings.speechRate),
+                    value: settings.settings.speechRate.clamp(0.2, 1.0),
+                    onChanged: settings.setSpeechRate,
+                  ),
+                  trailing: Text(_rateName(settings.settings.speechRate)),
+                ),
               ],
             ),
           ),
@@ -81,6 +115,17 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A word for the reading speed, so the slider means something.
+String _rateName(double rate) {
+  if (rate < 0.4) {
+    return 'Slow';
+  }
+  if (rate < 0.7) {
+    return 'Normal';
+  }
+  return 'Fast';
 }
 
 class _SectionTitle extends StatelessWidget {
