@@ -145,7 +145,9 @@ class _PackEditorViewState extends State<_PackEditorView> {
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
+              constraints: BoxConstraints(
+                maxWidth: context.spacing.contentWidth,
+              ),
               child: Form(
                 key: _formKey,
                 child: ListView(
@@ -187,7 +189,9 @@ class _PackEditorViewState extends State<_PackEditorView> {
                     SizedBox(height: context.spacing.sm),
                     if (editor.questions.isEmpty)
                       Padding(
-                        padding: EdgeInsets.symmetric(vertical: context.spacing.sm),
+                        padding: EdgeInsets.symmetric(
+                          vertical: context.spacing.sm,
+                        ),
                         child: Text(
                           'No questions yet. Add at least one.',
                           style: textTheme.bodyMedium,
@@ -277,7 +281,8 @@ class _ErrorCard extends StatelessWidget {
                 padding: EdgeInsets.symmetric(vertical: context.spacing.xs),
                 child: Text(
                   error,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onErrorContainer),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: colors.onErrorContainer),
                 ),
               ),
           ],

@@ -23,9 +23,9 @@ class ChallengesScreen extends StatelessWidget {
   }
 
   void _newChallenge(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (context) => const NewChallengeScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (context) => const NewChallengeScreen()));
   }
 
   @override
@@ -35,7 +35,8 @@ class ChallengesScreen extends StatelessWidget {
         appBar: AppBar(title: const Text('Friend Challenges')),
         body: const GuestNotice(
           icon: Icons.sports_kabaddi,
-          message: 'Friends find you by your nickname, and guests '
+          message:
+              'Friends find you by your nickname, and guests '
               "don't have one. Create a free account to send and "
               'receive challenges.',
         ),
@@ -77,13 +78,15 @@ class ChallengesScreen extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(context.spacing.lg, context.spacing.md, context.spacing.lg, 0),
+          padding: EdgeInsets.fromLTRB(
+            context.spacing.lg,
+            context.spacing.md,
+            context.spacing.lg,
+            0,
+          ),
           child: SegmentedButton<ChallengeFilter>(
             segments: const [
-              ButtonSegment(
-                value: ChallengeFilter.all,
-                label: Text('All'),
-              ),
+              ButtonSegment(value: ChallengeFilter.all, label: Text('All')),
               ButtonSegment(
                 value: ChallengeFilter.sent,
                 icon: Icon(Icons.call_made),
@@ -103,12 +106,24 @@ class ChallengesScreen extends StatelessWidget {
         Expanded(
           child: TabBarView(
             children: [
-              _buildList(context, provider, provider.yourTurn,
-                  'Nothing to play right now.'),
-              _buildList(context, provider, provider.waiting,
-                  'No challenges waiting on friends.'),
-              _buildList(context, provider, provider.finished,
-                  'No finished challenges yet.'),
+              _buildList(
+                context,
+                provider,
+                provider.yourTurn,
+                'Nothing to play right now.',
+              ),
+              _buildList(
+                context,
+                provider,
+                provider.waiting,
+                'No challenges waiting on friends.',
+              ),
+              _buildList(
+                context,
+                provider,
+                provider.finished,
+                'No finished challenges yet.',
+              ),
             ],
           ),
         ),
@@ -129,7 +144,12 @@ class ChallengesScreen extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
         child: ListView.builder(
-          padding: EdgeInsets.fromLTRB(context.spacing.lg, context.spacing.lg, context.spacing.lg, context.spacing.xxl * 3),
+          padding: EdgeInsets.fromLTRB(
+            context.spacing.lg,
+            context.spacing.lg,
+            context.spacing.lg,
+            context.spacing.xxl * 3,
+          ),
           itemCount: challenges.length,
           itemBuilder: (context, index) {
             Challenge challenge = challenges[index];

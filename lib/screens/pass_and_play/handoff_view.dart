@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_spacing.dart';
 
 /// "Pass the phone to ..." screen shown between two players' turns, so
@@ -34,17 +35,17 @@ class HandoffView extends StatelessWidget {
           children: [
             Icon(Icons.phone_android, size: 72, color: colors.primary),
             SizedBox(height: context.spacing.lg),
-            Text('Player $turnNumber of $totalPlayers',
-                style: textTheme.titleMedium),
+            Text(
+              'Player $turnNumber of $totalPlayers',
+              style: textTheme.titleMedium,
+            ),
             SizedBox(height: context.spacing.sm),
             Text('Pass the phone to', style: textTheme.titleLarge),
             SizedBox(height: context.spacing.sm),
             Text(
               playerName,
               textAlign: TextAlign.center,
-              style: textTheme.displaySmall?.copyWith(
-                color: colors.primary,
-              ),
+              style: textTheme.displaySmall?.copyWith(color: colors.primary),
             ),
             SizedBox(height: context.spacing.xl),
             Text(

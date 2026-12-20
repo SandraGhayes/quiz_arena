@@ -83,11 +83,7 @@ class SoloResultsView extends StatelessWidget {
         TextSpan(
           text: '$label: ',
           children: [
-            TextSpan(
-              text: value,
-              style: textTheme.labelLarge?.copyWith(
-              ),
-            ),
+            TextSpan(text: value, style: textTheme.labelLarge?.copyWith()),
           ],
         ),
       ),

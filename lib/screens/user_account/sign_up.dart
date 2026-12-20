@@ -84,7 +84,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
             constraints: BoxConstraints(maxWidth: context.spacing.formWidth),
             child: SingleChildScrollView(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(context.spacing.xl, context.spacing.sm, context.spacing.xl, context.spacing.xl),
+                padding: EdgeInsets.fromLTRB(
+                  context.spacing.xl,
+                  context.spacing.sm,
+                  context.spacing.xl,
+                  context.spacing.xl,
+                ),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -191,7 +196,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         onPressed: isLoading ? null : _submit,
                         style: FilledButton.styleFrom(
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(context.spacing.radius),
+                            borderRadius: BorderRadius.circular(
+                              context.spacing.radius,
+                            ),
                           ),
                         ),
                         child: isLoading

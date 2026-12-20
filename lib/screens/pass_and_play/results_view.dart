@@ -90,36 +90,36 @@ class ResultsView extends StatelessWidget {
 
     for (int i = 0; i < ranked.length; i++) {
       Player player = ranked[i];
-      bool sameAsPrevious = i > 0 &&
+      bool sameAsPrevious =
+          i > 0 &&
           ranked[i - 1].score == player.score &&
           ranked[i - 1].totalTimeMs == player.totalTimeMs;
       if (!sameAsPrevious) {
         rank = i + 1;
       }
 
-      tiles.add(Card(
-        child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: rank == 1
-                ? colors.tertiaryContainer
-                : colors.secondaryContainer,
-            foregroundColor: rank == 1
-                ? colors.onTertiaryContainer
-                : colors.onSecondaryContainer,
-            child: Text('$rank'),
-          ),
-          title: Text(player.name),
-          subtitle: Text(
-            '${player.correctCount}/${game.questions.length} correct • '
-            '${_formatTime(player.totalTimeMs)} • '
-            'best streak ${player.bestStreak}',
-          ),
-          trailing: Text(
-            '${player.score} pts',
-            style: textTheme.titleMedium,
+      tiles.add(
+        Card(
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: rank == 1
+                  ? colors.tertiaryContainer
+                  : colors.secondaryContainer,
+              foregroundColor: rank == 1
+                  ? colors.onTertiaryContainer
+                  : colors.onSecondaryContainer,
+              child: Text('$rank'),
+            ),
+            title: Text(player.name),
+            subtitle: Text(
+              '${player.correctCount}/${game.questions.length} correct • '
+              '${_formatTime(player.totalTimeMs)} • '
+              'best streak ${player.bestStreak}',
+            ),
+            trailing: Text('${player.score} pts', style: textTheme.titleMedium),
           ),
         ),
-      ));
+      );
     }
 
     return tiles;
@@ -131,29 +131,31 @@ class ResultsView extends StatelessWidget {
     for (int i = 0; i < game.questions.length; i++) {
       Question question = game.questions[i];
 
-      tiles.add(Card(
-        clipBehavior: Clip.antiAlias,
-        child: ExpansionTile(
-          title: Text('${i + 1}. ${question.text}'),
-          subtitle: Text(
-            'Answer: ${question.correctAnswer}',
-            style: textTheme.bodyMedium?.copyWith(color: colors.primary),
+      tiles.add(
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            title: Text('${i + 1}. ${question.text}'),
+            subtitle: Text(
+              'Answer: ${question.correctAnswer}',
+              style: textTheme.bodyMedium?.copyWith(color: colors.primary),
+            ),
+            children: game.players.map((player) {
+              PlayerAnswer answer = player.answers[i];
+              return ListTile(
+                dense: true,
+                leading: Icon(
+                  answer.isCorrect ? Icons.check_circle : Icons.cancel,
+                  color: answer.isCorrect ? colors.primary : colors.error,
+                ),
+                title: Text(player.name),
+                subtitle: Text(answer.answer ?? 'No answer (time ran out)'),
+                trailing: Text('+${answer.points}'),
+              );
+            }).toList(),
           ),
-          children: game.players.map((player) {
-            PlayerAnswer answer = player.answers[i];
-            return ListTile(
-              dense: true,
-              leading: Icon(
-                answer.isCorrect ? Icons.check_circle : Icons.cancel,
-                color: answer.isCorrect ? colors.primary : colors.error,
-              ),
-              title: Text(player.name),
-              subtitle: Text(answer.answer ?? 'No answer (time ran out)'),
-              trailing: Text('+${answer.points}'),
-            );
-          }).toList(),
         ),
-      ));
+      );
     }
 
     return tiles;

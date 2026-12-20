@@ -112,7 +112,9 @@ class SoloQuestionView extends StatelessWidget {
               SizedBox(width: context.spacing.md),
               Text(
                 '${game.secondsLeft}s',
-                style: textTheme.titleLarge?.copyWith(color: lowTime ? colors.error : null),
+                style: textTheme.titleLarge?.copyWith(
+                  color: lowTime ? colors.error : null,
+                ),
               ),
             ],
           ),
@@ -163,9 +165,8 @@ class SoloQuestionView extends StatelessWidget {
     return Text(
       _feedbackText(),
       textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-        color: wrong ? colors.error : colors.primary,
-      ),
+      style: Theme.of(context).textTheme.headlineSmall
+          ?.copyWith(color: wrong ? colors.error : colors.primary),
     );
   }
 
@@ -231,7 +232,10 @@ class SoloQuestionView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (Widget button in buttons)
-          Padding(padding: EdgeInsets.only(bottom: context.spacing.md), child: button),
+          Padding(
+            padding: EdgeInsets.only(bottom: context.spacing.md),
+            child: button,
+          ),
       ],
     );
   }

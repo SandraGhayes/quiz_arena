@@ -254,7 +254,8 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     } else if (!showScore) {
       subtitle = 'Played, play yours to see the score';
     } else {
-      subtitle = '${score.correct} correct • '
+      subtitle =
+          '${score.correct} correct • '
           '${(score.timeMs / 1000).toStringAsFixed(1)}s';
       trailing = '${score.points} pts';
     }

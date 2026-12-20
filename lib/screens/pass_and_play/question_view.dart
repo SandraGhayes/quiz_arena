@@ -105,7 +105,9 @@ class QuestionView extends StatelessWidget {
               SizedBox(width: context.spacing.md),
               Text(
                 '${secondsLeft}s',
-                style: textTheme.titleLarge?.copyWith(color: lowTime ? colors.error : null),
+                style: textTheme.titleLarge?.copyWith(
+                  color: lowTime ? colors.error : null,
+                ),
               ),
             ],
           ),
@@ -183,7 +185,10 @@ class QuestionView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (Widget button in buttons)
-          Padding(padding: EdgeInsets.only(bottom: context.spacing.md), child: button),
+          Padding(
+            padding: EdgeInsets.only(bottom: context.spacing.md),
+            child: button,
+          ),
       ],
     );
   }

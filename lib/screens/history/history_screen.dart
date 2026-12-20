@@ -29,7 +29,8 @@ class HistoryScreen extends StatelessWidget {
         appBar: AppBar(title: const Text('History & Stats')),
         body: const GuestNotice(
           icon: Icons.history,
-          message: "Guest games aren't saved. Create a free account to "
+          message:
+              "Guest games aren't saved. Create a free account to "
               'keep your match history and see your accuracy charts.',
         ),
       );
@@ -106,10 +107,7 @@ class _HistoryView extends StatelessWidget {
               "You're offline. Showing the games saved on this phone.",
             ),
             actions: [
-              TextButton(
-                onPressed: provider.load,
-                child: const Text('Retry'),
-              ),
+              TextButton(onPressed: provider.load, child: const Text('Retry')),
             ],
           ),
         Expanded(
@@ -229,12 +227,20 @@ class _StatsView extends StatelessWidget {
             SizedBox(height: context.spacing.sm),
             Card(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(context.spacing.sm, context.spacing.lg, context.spacing.lg, context.spacing.sm),
+                padding: EdgeInsets.fromLTRB(
+                  context.spacing.sm,
+                  context.spacing.lg,
+                  context.spacing.lg,
+                  context.spacing.sm,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: EdgeInsets.only(left: context.spacing.sm, bottom: context.spacing.md),
+                      padding: EdgeInsets.only(
+                        left: context.spacing.sm,
+                        bottom: context.spacing.md,
+                      ),
                       child: Text(
                         'Accuracy in your last '
                         '${PlayerStats.recentGameCount} games',
@@ -278,9 +284,6 @@ class _StatsView extends StatelessWidget {
   }
 
   Widget _row(String label, String value) {
-    return ListTile(
-      title: Text(label),
-      trailing: Text(value),
-    );
+    return ListTile(title: Text(label), trailing: Text(value));
   }
 }
