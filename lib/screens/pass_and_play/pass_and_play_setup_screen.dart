@@ -7,6 +7,7 @@ import '../../services/api_question_source.dart';
 import '../../services/question_source.dart';
 import '../../utils/validators.dart';
 import '../widgets/category_field.dart';
+import '../widgets/difficulty_selector.dart';
 import 'pass_and_play_game_screen.dart';
 import '../../theme/app_spacing.dart';
 
@@ -43,16 +44,16 @@ class _SetupForm extends StatefulWidget {
 class _SetupFormState extends State<_SetupForm> {
   static const int maxPlayers = 4;
   static const int maxNameLength = 15;
-  static const String _any = 'any';
-  static const List<String> _difficulties = [_any, 'easy', 'medium', 'hard'];
+  static const String _any = DifficultySelector.any;
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final List<TextEditingController> _nameControllers = List.generate(
     maxPlayers,
     (index) => TextEditingController(text: 'Player ${index + 1}'),
   );
-  final TextEditingController _countController =
-      TextEditingController(text: '10');
+  final TextEditingController _countController = TextEditingController(
+    text: '10',
+  );
 
   int _playerCount = 2;
   String? _category;
@@ -66,9 +67,6 @@ class _SetupFormState extends State<_SetupForm> {
     _countController.dispose();
     super.dispose();
   }
-
-  String _label(String difficulty) =>
-      difficulty[0].toUpperCase() + difficulty.substring(1);
 
   /// Names are required and must be different, ignoring upper/lower case.
   String? _validateName(String? value, int index) {
@@ -175,18 +173,11 @@ class _SetupFormState extends State<_SetupForm> {
                   SizedBox(height: context.spacing.xl),
                   Text('Difficulty', style: textTheme.titleMedium),
                   SizedBox(height: context.spacing.sm),
-                  SegmentedButton<String>(
-                    segments: [
-                      for (String difficulty in _difficulties)
-                        ButtonSegment(
-                          value: difficulty,
-                          label: Text(_label(difficulty)),
-                        ),
-                    ],
-                    selected: {_difficulty},
-                    onSelectionChanged: (selection) {
+                  DifficultySelector(
+                    value: _difficulty,
+                    onChanged: (difficulty) {
                       setState(() {
-                        _difficulty = selection.first;
+                        _difficulty = difficulty;
                       });
                     },
                   ),

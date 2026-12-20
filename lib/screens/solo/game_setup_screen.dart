@@ -14,6 +14,7 @@ import '../../services/solo_result_saver.dart';
 import '../../services/sound_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/validators.dart';
+import '../widgets/difficulty_selector.dart';
 import 'solo_game_screen.dart';
 
 /// Picks category, difficulty and number of questions for a solo game.
@@ -67,8 +68,7 @@ class _SetupForm extends StatefulWidget {
 }
 
 class _SetupFormState extends State<_SetupForm> {
-  static const String _any = 'any';
-  static const List<String> _difficulties = [_any, 'easy', 'medium', 'hard'];
+  static const String _any = DifficultySelector.any;
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _countController = TextEditingController(
@@ -83,9 +83,6 @@ class _SetupFormState extends State<_SetupForm> {
     _countController.dispose();
     super.dispose();
   }
-
-  String _label(String difficulty) =>
-      difficulty[0].toUpperCase() + difficulty.substring(1);
 
   void _startGame() {
     DailyChallenge? daily = widget.daily;
@@ -192,18 +189,11 @@ class _SetupFormState extends State<_SetupForm> {
                   SizedBox(height: context.spacing.xl),
                   Text('Difficulty', style: textTheme.titleMedium),
                   SizedBox(height: context.spacing.sm),
-                  SegmentedButton<String>(
-                    segments: [
-                      for (String difficulty in _difficulties)
-                        ButtonSegment(
-                          value: difficulty,
-                          label: Text(_label(difficulty)),
-                        ),
-                    ],
-                    selected: {_difficulty},
-                    onSelectionChanged: (selection) {
+                  DifficultySelector(
+                    value: _difficulty,
+                    onChanged: (difficulty) {
                       setState(() {
-                        _difficulty = selection.first;
+                        _difficulty = difficulty;
                       });
                     },
                   ),
@@ -303,7 +293,7 @@ class _SetupFormState extends State<_SetupForm> {
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
           SizedBox(width: context.spacing.md),
-          Text('Loading categories...'),
+          const Expanded(child: Text('Loading categories...')),
         ],
       );
     }
@@ -313,7 +303,8 @@ class _SetupFormState extends State<_SetupForm> {
           Expanded(
             child: Text(
               categories.error!,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.error),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.error),
             ),
           ),
           TextButton(onPressed: categories.load, child: const Text('Retry')),
