@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/notification_coordinator.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_spacing.dart';
 
@@ -13,6 +14,8 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SettingsProvider settings = context.watch<SettingsProvider>();
+    final NotificationCoordinator? notifications =
+        Provider.of<NotificationCoordinator?>(context);
     final spacing = context.spacing;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ColorScheme colors = Theme.of(context).colorScheme;
@@ -74,6 +77,83 @@ class SettingsScreen extends StatelessWidget {
                   value: settings.settings.soundEffects,
                   onChanged: settings.setSoundEffects,
                 ),
+                SizedBox(height: spacing.xl),
+                _SectionTitle('Notifications'),
+                SwitchListTile(
+                  key: const ValueKey('notifyChallengesSwitch'),
+                  title: const Text('Challenges from friends'),
+                  value: settings.settings.notifyChallenges,
+                  onChanged: settings.setNotifyChallenges,
+                ),
+                SwitchListTile(
+                  key: const ValueKey('notifyResultsSwitch'),
+                  title: const Text('Challenge results'),
+                  value: settings.settings.notifyResults,
+                  onChanged: settings.setNotifyResults,
+                ),
+                SwitchListTile(
+                  key: const ValueKey('dailyReminderSwitch'),
+                  title: const Text('Daily challenge reminder'),
+                  value: settings.settings.dailyReminder,
+                  onChanged: settings.setDailyReminder,
+                ),
+                ListTile(
+                  key: const ValueKey('reminderTimeTile'),
+                  enabled: settings.settings.dailyReminder,
+                  title: const Text('Reminder time'),
+                  trailing: Text(
+                    settings.settings.reminderTime.format(context),
+                  ),
+                  onTap: () async {
+                    TimeOfDay? picked = await showTimePicker(
+                      context: context,
+                      initialTime: settings.settings.reminderTime,
+                    );
+                    if (picked != null) {
+                      await settings.setReminderTime(picked);
+                    }
+                  },
+                ),
+                SwitchListTile(
+                  key: const ValueKey('streakReminderSwitch'),
+                  title: const Text('Streak reminder'),
+                  subtitle: const Text('At 8 pm, if your streak is in danger'),
+                  value: settings.settings.streakReminder,
+                  onChanged: settings.setStreakReminder,
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: spacing.lg),
+                  child: Text(
+                    'Reminders work even when the app is closed. Friend '
+                    'challenges and results arrive while the app is running.',
+                    style: textTheme.bodySmall,
+                  ),
+                ),
+                if (notifications?.permissionBlocked ?? false)
+                  Padding(
+                    padding: EdgeInsets.all(spacing.lg),
+                    child: Text(
+                      'Notifications are blocked for this app. Allow them in '
+                      'your phone settings.',
+                      key: const ValueKey('notificationsBlocked'),
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ),
+                if (notifications != null)
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: spacing.lg),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('testNotificationButton'),
+                        onPressed: notifications.sendTest,
+                        icon: const Icon(Icons.notifications_active_outlined),
+                        label: const Text('Send a test notification'),
+                      ),
+                    ),
+                  ),
                 SizedBox(height: spacing.xl),
                 _SectionTitle('Voice'),
                 SwitchListTile(
