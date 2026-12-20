@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_spacing.dart';
+
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
@@ -7,6 +9,7 @@ class SplashScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final spacing = context.spacing;
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -15,19 +18,39 @@ class SplashScreen extends StatelessWidget {
           child: Column(
             children: [
               const Spacer(flex: 3),
-              Image.asset('assets/images/quiz_arena_logo.png', width: 28),
-              const SizedBox(height: 12),
-              Text(
-                'Quiz Arena',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: colors.primary,
+              // The logo and the name fade in and grow a little.
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.easeOutBack,
+                builder: (context, value, child) => Opacity(
+                  opacity: value.clamp(0.0, 1.0),
+                  child: Transform.scale(
+                    scale: 0.8 + 0.2 * value,
+                    child: child,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Think. Play. Win.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.primary,
+                child: Column(
+                  children: [
+                    Image.asset(
+                      'assets/images/quiz_arena_logo.png',
+                      width: spacing.xxl * 3,
+                    ),
+                    SizedBox(height: spacing.md),
+                    Text(
+                      'Quiz Arena',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: colors.primary,
+                      ),
+                    ),
+                    SizedBox(height: spacing.sm),
+                    Text(
+                      'Think. Play. Win.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.primary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const Spacer(flex: 3),
