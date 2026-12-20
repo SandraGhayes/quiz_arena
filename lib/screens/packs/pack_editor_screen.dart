@@ -6,6 +6,7 @@ import '../../providers/pack_editor_provider.dart';
 import '../../services/pack_repository.dart';
 import '../../utils/pack_validator.dart';
 import 'pack_question_screen.dart';
+import '../../theme/app_spacing.dart';
 
 class PackEditorScreen extends StatelessWidget {
   const PackEditorScreen({super.key, this.pack, this.authorUid});
@@ -144,15 +145,15 @@ class _PackEditorViewState extends State<_PackEditorView> {
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
+              constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
               child: Form(
                 key: _formKey,
                 child: ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.all(context.spacing.lg),
                   children: [
                     if (editor.errors.isNotEmpty) ...[
                       _ErrorCard(errors: editor.errors),
-                      const SizedBox(height: 16),
+                      SizedBox(height: context.spacing.lg),
                     ],
                     TextFormField(
                       controller: _titleController,
@@ -165,7 +166,7 @@ class _PackEditorViewState extends State<_PackEditorView> {
                       validator: PackValidator.validateTitle,
                       onChanged: editor.setTitle,
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: context.spacing.sm),
                     TextFormField(
                       controller: _descriptionController,
                       decoration: const InputDecoration(
@@ -178,15 +179,15 @@ class _PackEditorViewState extends State<_PackEditorView> {
                       validator: PackValidator.validateDescription,
                       onChanged: editor.setDescription,
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: context.spacing.lg),
                     Text(
                       'Questions (${editor.questions.length})',
                       style: textTheme.titleMedium,
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: context.spacing.sm),
                     if (editor.questions.isEmpty)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        padding: EdgeInsets.symmetric(vertical: context.spacing.sm),
                         child: Text(
                           'No questions yet. Add at least one.',
                           style: textTheme.bodyMedium,
@@ -223,7 +224,7 @@ class _PackEditorViewState extends State<_PackEditorView> {
                         );
                       },
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: context.spacing.sm),
                     OutlinedButton.icon(
                       onPressed: canAddMore ? _addQuestion : null,
                       icon: const Icon(Icons.add),
@@ -234,7 +235,7 @@ class _PackEditorViewState extends State<_PackEditorView> {
                                   '${PackValidator.maxQuestions} questions',
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    SizedBox(height: context.spacing.xl),
                     FilledButton(
                       onPressed: editor.isSaving ? null : _save,
                       child: editor.isSaving
@@ -267,16 +268,16 @@ class _ErrorCard extends StatelessWidget {
     return Card(
       color: colors.errorContainer,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.all(context.spacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (String error in errors)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: EdgeInsets.symmetric(vertical: context.spacing.xs),
                 child: Text(
                   error,
-                  style: TextStyle(color: colors.onErrorContainer),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onErrorContainer),
                 ),
               ),
           ],
