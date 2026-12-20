@@ -19,7 +19,7 @@ class ModeCard extends StatelessWidget {
 
   /// Height of a card with the normal text size. The home screen multiplies
   /// it by the text scale so large text never overflows.
-  static const double baseHeight = 156;
+  static const double baseHeight = 168;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +36,8 @@ class ModeCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(icon, color: theme.colorScheme.primary),
-              const Spacer(),
+              // A fixed gap, so the titles of cards side by side line up.
+              SizedBox(height: spacing.lg),
               Text(
                 title,
                 style: theme.textTheme.titleMedium,
@@ -50,6 +51,7 @@ class ModeCard extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
+              const Spacer(),
             ],
           ),
         ),
