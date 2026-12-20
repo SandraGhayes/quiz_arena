@@ -305,6 +305,8 @@ class SoloGame extends ChangeNotifier {
           totalQuestions: questions.length,
           timeMs: player.totalTimeMs,
           bestStreak: player.bestStreak,
+          questions: List.of(questions),
+          answers: List.of(player.answers),
         ),
       );
       if (round == _round) saveState = SaveState.saved;
