@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/categories_provider.dart';
+import '../../theme/app_spacing.dart';
 
 /// Category dropdown for the pass-and-play and challenge setup screens.
 ///
@@ -27,15 +28,15 @@ class CategoryField extends StatelessWidget {
     TextTheme textTheme = Theme.of(context).textTheme;
 
     if (categories.isLoading) {
-      return const Row(
+      return Row(
         children: [
-          SizedBox(
+          const SizedBox(
             width: 18,
             height: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-          SizedBox(width: 12),
-          Text('Loading categories...'),
+          SizedBox(width: context.spacing.md),
+          const Text('Loading categories...'),
         ],
       );
     }
