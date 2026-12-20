@@ -9,6 +9,7 @@ import 'providers/auth_provider.dart';
 import 'providers/challenges_provider.dart';
 import 'providers/profile_provider.dart';
 import 'providers/settings_provider.dart';
+import 'providers/voice_provider.dart';
 import 'screens/firebase_error_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/user_account/complete_profile_screen.dart';
@@ -30,8 +31,10 @@ import 'services/question_source.dart';
 import 'services/score_sync.dart';
 import 'services/settings_store.dart';
 import 'services/solo_result_saver.dart';
+import 'services/speech_service.dart';
 import 'services/sound_service.dart';
 import 'services/switchable_sound_service.dart';
+import 'services/tts_service.dart';
 import 'services/shared_pack_store.dart';
 import 'services/trivia_api.dart';
 import 'services/user_service.dart';
@@ -103,6 +106,13 @@ Future<void> main() async {
             enabled: () => settings.settings.soundEffects,
           ),
           dispose: (context, sounds) => sounds.dispose(),
+        ),
+        ChangeNotifierProvider<VoiceProvider>(
+          create: (context) => VoiceProvider(
+            tts: FlutterTtsService(),
+            speech: SpeechToTextService(),
+            settings: () => settings.settings,
+          ),
         ),
         Provider<ApiQuestionSource>.value(value: apiQuestionSource),
         Provider<QuestionSource>.value(

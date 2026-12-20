@@ -29,7 +29,11 @@ class FakeTts implements TtsService {
     return true;
   }
 
-  void finishSpeech() => _speaking?.complete();
+  void finishSpeech() {
+    if (isSpeaking) {
+      _speaking!.complete();
+    }
+  }
 
   @override
   Future<void> stop() async {
