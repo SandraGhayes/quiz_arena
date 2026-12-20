@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../utils/validators.dart';
+import '../../theme/app_spacing.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -51,9 +52,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: BoxConstraints(maxWidth: context.spacing.formWidth),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(context.spacing.xl),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -64,12 +65,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       size: 64,
                       color: Theme.of(context).colorScheme.primary,
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: context.spacing.md),
                     const Text(
                       'Enter your email address to request a password reset link.',
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 24),
+                    SizedBox(height: context.spacing.xl),
                     TextFormField(
                       controller: _emailController,
                       validator: (value) => validateEmail(
@@ -84,7 +85,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         border: OutlineInputBorder(),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: context.spacing.lg),
                     FilledButton(
                       onPressed: isLoading ? null : _sendResetLink,
                       child: isLoading

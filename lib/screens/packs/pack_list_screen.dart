@@ -12,6 +12,7 @@ import '../../services/sound_service.dart';
 import '../solo/solo_game_screen.dart';
 import 'pack_editor_screen.dart';
 import 'shared_packs_screen.dart';
+import '../../theme/app_spacing.dart';
 
 enum _PackAction { edit, share, unshare, delete }
 
@@ -157,7 +158,7 @@ class _PackListView extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
             child: _buildBody(context, list),
           ),
         ),
@@ -177,8 +178,11 @@ class _PackListView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(list.error!, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            OutlinedButton(onPressed: list.load, child: const Text('Try again')),
+            SizedBox(height: context.spacing.md),
+            OutlinedButton(
+              onPressed: list.load,
+              child: const Text('Try again'),
+            ),
           ],
         ),
       );
@@ -186,7 +190,7 @@ class _PackListView extends StatelessWidget {
     if (list.packs.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(context.spacing.xl),
           child: Text(
             'You have no question packs yet.\n'
             'Tap "New pack" to write your own quiz, or browse packs '
@@ -201,7 +205,12 @@ class _PackListView extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: list.load,
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        padding: EdgeInsets.fromLTRB(
+          context.spacing.lg,
+          context.spacing.lg,
+          context.spacing.lg,
+          context.spacing.xxl * 3,
+        ),
         itemCount: list.packs.length,
         itemBuilder: (context, index) {
           QuestionPack pack = list.packs[index];

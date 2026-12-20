@@ -93,7 +93,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
 
     final logout = find.byType(OutlinedButton);
@@ -221,7 +221,7 @@ void main() {
     expect(auth.isGuest, isTrue);
     expect(Navigator.of(tester.element(home)).canPop(), isFalse);
 
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(Chip, 'Guest'), findsOneWidget);
     expect(find.text('Email'), findsNothing);
@@ -272,7 +272,7 @@ void main() {
     sessions.add(guest);
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
 
     final createAccount = find.widgetWithText(FilledButton, 'Create Account');
@@ -391,7 +391,7 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       if (upgrade) {
-        await tester.tap(find.byTooltip('Profile'));
+        await tester.tap(find.text('Profile'));
         await tester.pumpAndSettle();
       }
       await tester.tap(find.text('Create Account'));
@@ -694,7 +694,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
     expect(find.text('QuizMaster'), findsOneWidget);
@@ -800,7 +800,7 @@ void main() {
     await tester.pumpAndSettle();
     sessions.add(_TestUser());
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('NewName'), findsOneWidget);
   });
