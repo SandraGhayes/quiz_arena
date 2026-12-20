@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/daily_challenge.dart';
@@ -23,6 +25,11 @@ class HomeProvider extends ChangeNotifier {
   /// The play history could not be read, so the streak shown may be wrong.
   bool streakUnavailable = false;
   bool _disposed = false;
+  final Completer<void> _loaded = Completer<void>();
+
+  /// Finishes when the first read of everything is done, so a screen that
+  /// opens straight into the daily challenge can wait for it.
+  Future<void> get loaded => _loaded.future;
 
   HomeProvider({
     required this.uid,
@@ -72,6 +79,9 @@ class HomeProvider extends ChangeNotifier {
 
     isLoading = false;
     _update();
+    if (!_loaded.isCompleted) {
+      _loaded.complete();
+    }
   }
 
   /// Called when the player finishes today's daily challenge. The streak is
@@ -99,6 +109,9 @@ class HomeProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    if (!_loaded.isCompleted) {
+      _loaded.complete();
+    }
     super.dispose();
   }
 }
