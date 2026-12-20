@@ -1,7 +1,13 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quiz_arena/models/daily_challenge.dart';
+import 'package:quiz_arena/models/trivia_category.dart';
+import 'package:quiz_arena/screens/home/home_tab.dart';
+import 'package:quiz_arena/screens/home/shell_tab.dart';
+import 'package:quiz_arena/services/api_question_source.dart';
+import 'package:quiz_arena/services/trivia_api.dart';
 import 'package:quiz_arena/screens/home/daily_challenge_card.dart';
 import 'package:quiz_arena/screens/home/mode_card.dart';
 import 'package:quiz_arena/screens/home/streak_card.dart';
@@ -12,10 +18,21 @@ import 'package:quiz_arena/screens/solo/game_setup_screen.dart';
 import 'package:quiz_arena/services/daily_challenge_store.dart';
 import 'package:quiz_arena/services/play_history_source.dart';
 import 'package:quiz_arena/providers/settings_provider.dart';
+import 'package:quiz_arena/providers/voice_provider.dart';
+import 'package:quiz_arena/models/app_settings.dart';
 import 'package:quiz_arena/theme/app_theme.dart';
 
 import '../../helpers/home_fakes.dart';
 import '../../helpers/memory_settings_store.dart';
+import '../../helpers/voice_fakes.dart';
+
+/// A category list with nothing in it, so no network is needed.
+class _NoCategories extends ApiQuestionSource {
+  _NoCategories() : super(TriviaApi(Dio()));
+
+  @override
+  Future<List<TriviaCategory>> getCategories() async => const [];
+}
 
 const _phone = Size(400, 800);
 const _tablet = Size(1000, 700);
@@ -27,19 +44,28 @@ void _resize(WidgetTester tester, Size size) {
   addTearDown(tester.view.reset);
 }
 
-Future<void> _pump(
+Future<SettingsProvider> _pump(
   WidgetTester tester, {
   FakePlayHistory? history,
   FakeDailyStore? store,
+  FakeSpeech? speech,
 }) async {
+  final settings = SettingsProvider(store: MemorySettingsStore());
   await tester.pumpWidget(
     MultiProvider(
       providers: [
+        if (speech != null)
+          ChangeNotifierProvider<VoiceProvider>(
+            create: (_) => VoiceProvider(
+              tts: FakeTts(),
+              speech: speech,
+              settings: () => const AppSettings(),
+            ),
+          ),
+        Provider<ApiQuestionSource>.value(value: _NoCategories()),
         Provider<PlayHistorySource>.value(value: history ?? FakePlayHistory()),
         Provider<DailyChallengeStore>.value(value: store ?? FakeDailyStore()),
-        ChangeNotifierProvider(
-          create: (_) => SettingsProvider(store: MemorySettingsStore()),
-        ),
+        ChangeNotifierProvider<SettingsProvider>.value(value: settings),
       ],
       child: MaterialApp(
         theme: AppTheme.light,
@@ -48,6 +74,13 @@ Future<void> _pump(
       ),
     ),
   );
+  await tester.pumpAndSettle();
+  return settings;
+}
+
+Future<void> _say(WidgetTester tester, FakeSpeech speech, String words) async {
+  speech.heard = words;
+  await tester.tap(find.byKey(const ValueKey('voiceCommandButton')));
   await tester.pumpAndSettle();
 }
 
@@ -320,6 +353,146 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
       expect(history.reads, 1);
       expect(find.text('Daily challenge'), findsOneWidget);
+    });
+  });
+
+  group('voice commands', () {
+    testWidgets('no microphone without a voice provider', (tester) async {
+      _resize(tester, _phone);
+      await _pump(tester);
+
+      expect(find.byKey(const ValueKey('voiceCommandButton')), findsNothing);
+    });
+
+    testWidgets('"solo" opens the solo setup', (tester) async {
+      _resize(tester, _phone);
+      final speech = FakeSpeech();
+      await _pump(tester, speech: speech);
+
+      await _say(tester, speech, 'start solo game');
+
+      expect(find.byType(GameSetupScreen), findsOneWidget);
+    });
+
+    testWidgets('"pass and play" opens its setup', (tester) async {
+      _resize(tester, _phone);
+      final speech = FakeSpeech();
+      await _pump(tester, speech: speech);
+
+      await _say(tester, speech, 'pass and play');
+
+      expect(find.byType(PassAndPlaySetupScreen), findsOneWidget);
+    });
+
+    testWidgets('"settings" opens Settings', (tester) async {
+      _resize(tester, _phone);
+      final speech = FakeSpeech();
+      await _pump(tester, speech: speech);
+
+      await _say(tester, speech, 'open settings');
+
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    });
+
+    testWidgets('"daily challenge" opens the daily setup', (tester) async {
+      _resize(tester, _phone);
+      final speech = FakeSpeech();
+      await _pump(tester, speech: speech);
+
+      await _say(tester, speech, 'daily challenge');
+
+      expect(find.byKey(const ValueKey('startDaily')), findsOneWidget);
+    });
+
+    testWidgets('a done daily challenge says so instead of opening', (
+      tester,
+    ) async {
+      _resize(tester, _phone);
+      final speech = FakeSpeech();
+      final store = FakeDailyStore();
+      store.lastDone[''] = DailyChallenge.forDay(
+        DateTime.now(),
+        const [],
+      ).dayKey;
+      await _pump(tester, speech: speech, store: store);
+
+      await _say(tester, speech, 'daily challenge');
+
+      expect(find.byKey(const ValueKey('startDaily')), findsNothing);
+      expect(find.textContaining('Come back tomorrow'), findsWidgets);
+    });
+
+    testWidgets('tab commands ask the shell for the right tab', (tester) async {
+      _resize(tester, _phone);
+      final speech = FakeSpeech();
+      final tabs = <ShellTab>[];
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<VoiceProvider>(
+              create: (_) => VoiceProvider(
+                tts: FakeTts(),
+                speech: speech,
+                settings: () => const AppSettings(),
+              ),
+            ),
+            Provider<ApiQuestionSource>.value(value: _NoCategories()),
+            Provider<PlayHistorySource>.value(value: FakePlayHistory()),
+            Provider<DailyChallengeStore>.value(value: FakeDailyStore()),
+          ],
+          child: MaterialApp(home: HomeTab(onSelectTab: tabs.add)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await _say(tester, speech, 'leaderboard');
+      await _say(tester, speech, 'show my stats');
+      await _say(tester, speech, 'my profile');
+      await _say(tester, speech, 'go home');
+
+      expect(tabs, [
+        ShellTab.leaderboards,
+        ShellTab.history,
+        ShellTab.profile,
+        ShellTab.home,
+      ]);
+    });
+
+    testWidgets('"dark mode" changes the saved theme', (tester) async {
+      _resize(tester, _phone);
+      final speech = FakeSpeech();
+      final settings = await _pump(tester, speech: speech);
+
+      await _say(tester, speech, 'dark mode');
+
+      expect(settings.themeMode, ThemeMode.dark);
+    });
+
+    testWidgets('a phrase that is not a command shows what was heard', (
+      tester,
+    ) async {
+      _resize(tester, _phone);
+      final speech = FakeSpeech();
+      await _pump(tester, speech: speech);
+
+      await _say(tester, speech, 'what is the weather');
+
+      expect(find.textContaining('weather'), findsOneWidget);
+      expect(find.byType(GameSetupScreen), findsNothing);
+    });
+
+    testWidgets('nothing heard shows a message and changes nothing', (
+      tester,
+    ) async {
+      _resize(tester, _phone);
+      final speech = FakeSpeech();
+      await _pump(tester, speech: speech);
+      speech.heard = null;
+
+      await tester.tap(find.byKey(const ValueKey('voiceCommandButton')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining("didn't hear"), findsOneWidget);
     });
   });
 }
