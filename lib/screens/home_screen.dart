@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/breakpoints.dart';
 import 'history/history_screen.dart';
 import 'home/home_tab.dart';
+import 'home/shell_tab.dart';
 import 'leaderboard/leaderboard_screen.dart';
 import 'user_account/profile_screen.dart';
 
@@ -28,8 +29,13 @@ class _Tab {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static final List<_Tab> _tabs = [
-    _Tab('Home', Icons.home_outlined, Icons.home, () => const HomeTab()),
+  late final List<_Tab> _tabs = [
+    _Tab(
+      'Home',
+      Icons.home_outlined,
+      Icons.home,
+      () => HomeTab(onSelectTab: (ShellTab tab) => _select(tab.index)),
+    ),
     _Tab(
       'Leaderboards',
       Icons.leaderboard_outlined,

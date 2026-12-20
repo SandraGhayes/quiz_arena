@@ -10,26 +10,33 @@ import '../../services/local_database.dart';
 import '../../services/play_history_source.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/breakpoints.dart';
+import '../../models/voice_command.dart';
+import '../../providers/settings_provider.dart';
 import '../challenges/challenges_screen.dart';
 import '../packs/pack_list_screen.dart';
 import '../pass_and_play/pass_and_play_setup_screen.dart';
 import '../settings/settings_screen.dart';
 import '../solo/game_setup_screen.dart';
+import '../voice/voice_command_button.dart';
 import 'daily_challenge_card.dart';
 import 'mode_card.dart';
+import 'shell_tab.dart';
 import 'streak_card.dart';
 
 /// The first tab: greeting, streak, daily challenge and the four ways to
 /// play. On a phone everything is one scrolling column; on a tablet or in
 /// landscape the streak and daily challenge sit beside the game modes.
 class HomeTab extends StatelessWidget {
-  const HomeTab({super.key});
+  /// Switches the home screen to another tab (used by voice commands).
+  final void Function(ShellTab tab) onSelectTab;
+
+  const HomeTab({super.key, required this.onSelectTab});
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<HomeProvider>(
       create: (context) => _createProvider(context)..refresh(),
-      child: const _HomeView(),
+      child: _HomeView(onSelectTab: onSelectTab),
     );
   }
 
@@ -64,7 +71,9 @@ class HomeTab extends StatelessWidget {
 }
 
 class _HomeView extends StatelessWidget {
-  const _HomeView();
+  final void Function(ShellTab tab) onSelectTab;
+
+  const _HomeView({required this.onSelectTab});
 
   /// Opens a screen, and reads the streak and daily challenge again when the
   /// player comes back from it.
@@ -73,6 +82,68 @@ class _HomeView extends StatelessWidget {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (context) => screen));
     await home.refresh();
+  }
+
+  void _playDaily(BuildContext context) {
+    final HomeProvider home = context.read<HomeProvider>();
+    _open(
+      context,
+      GameSetupScreen(daily: home.daily, onDailyFinished: home.markDailyDone),
+    );
+  }
+
+  /// Does what the player asked for by voice.
+  void _runCommand(BuildContext context, VoiceCommand command) {
+    final HomeProvider home = context.read<HomeProvider>();
+    switch (command) {
+      case VoiceCommand.solo:
+        _open(context, const GameSetupScreen());
+      case VoiceCommand.passAndPlay:
+        _open(context, const PassAndPlaySetupScreen());
+      case VoiceCommand.challenges:
+        _open(context, const ChallengesScreen());
+      case VoiceCommand.packs:
+        _open(context, const PackListScreen());
+      case VoiceCommand.settings:
+        _open(context, const SettingsScreen());
+      case VoiceCommand.dailyChallenge:
+        if (home.daily == null) {
+          _say(context, "Today's challenge is not ready yet.");
+        } else if (home.dailyDone) {
+          _say(
+            context,
+            'You finished the daily challenge. Come back tomorrow.',
+          );
+        } else {
+          _playDaily(context);
+        }
+      case VoiceCommand.leaderboard:
+        onSelectTab(ShellTab.leaderboards);
+      case VoiceCommand.history:
+        onSelectTab(ShellTab.history);
+      case VoiceCommand.profile:
+        onSelectTab(ShellTab.profile);
+      case VoiceCommand.home:
+        onSelectTab(ShellTab.home);
+      case VoiceCommand.back:
+        Navigator.of(context).maybePop();
+      case VoiceCommand.darkMode:
+        Provider.of<SettingsProvider?>(
+          context,
+          listen: false,
+        )?.setThemeMode(ThemeMode.dark);
+      case VoiceCommand.lightMode:
+        Provider.of<SettingsProvider?>(
+          context,
+          listen: false,
+        )?.setThemeMode(ThemeMode.light);
+    }
+  }
+
+  void _say(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -88,13 +159,7 @@ class _HomeView extends StatelessWidget {
       DailyChallengeCard(
         challenge: home.daily,
         done: home.dailyDone,
-        onPlay: () => _open(
-          context,
-          GameSetupScreen(
-            daily: home.daily,
-            onDailyFinished: home.markDailyDone,
-          ),
-        ),
+        onPlay: () => _playDaily(context),
       ),
     ];
     final Widget modes = _ModeGrid(
@@ -130,6 +195,9 @@ class _HomeView extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Quiz Arena'),
         actions: [
+          VoiceCommandButton(
+            onCommand: (command) => _runCommand(context, command),
+          ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             tooltip: 'Settings',
