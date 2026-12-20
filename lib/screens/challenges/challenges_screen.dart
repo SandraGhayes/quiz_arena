@@ -129,7 +129,7 @@ class ChallengesScreen extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
         child: ListView.builder(
-          padding: EdgeInsets.fromLTRB(context.spacing.lg, context.spacing.lg, context.spacing.lg, 88),
+          padding: EdgeInsets.fromLTRB(context.spacing.lg, context.spacing.lg, context.spacing.lg, context.spacing.xxl * 3),
           itemCount: challenges.length,
           itemBuilder: (context, index) {
             Challenge challenge = challenges[index];
