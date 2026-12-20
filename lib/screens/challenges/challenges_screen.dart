@@ -7,6 +7,7 @@ import '../../providers/challenges_provider.dart';
 import '../widgets/guest_notice.dart';
 import 'challenge_details_screen.dart';
 import 'new_challenge_screen.dart';
+import '../../theme/app_spacing.dart';
 
 /// Friend challenges in three tabs (your turn, waiting, finished), with a
 /// sent / received filter and a button to send a new challenge.
@@ -76,7 +77,7 @@ class ChallengesScreen extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: EdgeInsets.fromLTRB(context.spacing.lg, context.spacing.md, context.spacing.lg, 0),
           child: SegmentedButton<ChallengeFilter>(
             segments: const [
               ButtonSegment(
@@ -126,9 +127,9 @@ class ChallengesScreen extends StatelessWidget {
     }
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
+        constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
         child: ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+          padding: EdgeInsets.fromLTRB(context.spacing.lg, context.spacing.lg, context.spacing.lg, 88),
           itemCount: challenges.length,
           itemBuilder: (context, index) {
             Challenge challenge = challenges[index];

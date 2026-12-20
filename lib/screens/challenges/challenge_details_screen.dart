@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/challenge.dart';
 import '../../providers/challenges_provider.dart';
 import 'challenge_play_screen.dart';
+import '../../theme/app_spacing.dart';
 
 /// One challenge: both scores, the winner when it's finished, and the
 /// buttons to accept, decline or play. The opponent's score stays hidden
@@ -81,7 +82,7 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
             child: _buildBody(context, provider),
           ),
         ),
@@ -115,18 +116,16 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     String opponent = challenge.opponentNickname(uid);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(context.spacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             'You vs $opponent',
             textAlign: TextAlign.center,
-            style: textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: textTheme.headlineSmall,
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: context.spacing.xs),
           Text(
             '${challenge.category ?? 'Any category'} • '
             '${challenge.difficulty ?? 'any difficulty'} • '
@@ -134,7 +133,7 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
             textAlign: TextAlign.center,
             style: textTheme.bodyMedium,
           ),
-          const SizedBox(height: 24),
+          SizedBox(height: context.spacing.xl),
           if (challenge.isCompleted)
             _buildResultBanner(context, challenge, uid),
           if (!challenge.isCompleted)
@@ -143,7 +142,7 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
               textAlign: TextAlign.center,
               style: textTheme.titleMedium,
             ),
-          const SizedBox(height: 24),
+          SizedBox(height: context.spacing.xl),
           _buildScoreCard(
             context,
             'You',
@@ -157,14 +156,14 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
             challenge.scores[opponentUid],
             challenge.hasSubmitted(uid) || challenge.isCompleted,
           ),
-          const SizedBox(height: 24),
+          SizedBox(height: context.spacing.xl),
           if (savedOnPhone) ...[
             OutlinedButton.icon(
               onPressed: provider.syncPending,
               icon: const Icon(Icons.cloud_upload),
               label: const Text('Send my score now'),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: context.spacing.md),
           ],
           if (provider.canRespond(challenge)) ...[
             FilledButton.icon(
@@ -172,7 +171,7 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
               icon: const Icon(Icons.check),
               label: const Text('Accept'),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: context.spacing.md),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _respond(false),
               icon: const Icon(Icons.close),
@@ -185,7 +184,7 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
               "can't be played again. Send your result to finish it.",
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: context.spacing.md),
             FilledButton.icon(
               onPressed: _busy ? null : () => _forfeit(challenge),
               icon: const Icon(Icons.flag),
@@ -229,13 +228,11 @@ class _ChallengeDetailsScreenState extends State<ChallengeDetailsScreen> {
     return Column(
       children: [
         Icon(icon, size: 72, color: color),
-        const SizedBox(height: 8),
+        SizedBox(height: context.spacing.sm),
         Text(
           title,
           textAlign: TextAlign.center,
-          style: textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: textTheme.headlineMedium,
         ),
       ],
     );

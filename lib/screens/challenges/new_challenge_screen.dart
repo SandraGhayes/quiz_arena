@@ -8,6 +8,7 @@ import '../../services/challenge_service.dart';
 import '../../utils/validators.dart';
 import '../widgets/category_field.dart';
 import 'challenge_details_screen.dart';
+import '../../theme/app_spacing.dart';
 
 /// Send a challenge: friend's nickname, category, difficulty and 5-50
 /// questions. The questions are fetched once and stored in the challenge,
@@ -110,11 +111,11 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
             child: Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(context.spacing.lg),
                 children: [
                   TextFormField(
                     controller: _nicknameController,
@@ -127,13 +128,13 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
                     ),
                     validator: _validateFriend,
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   CategoryField(
                     value: _category,
                     enabled: !_sending,
                     onChanged: (value) => setState(() => _category = value),
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: context.spacing.lg),
                   DropdownButtonFormField<String?>(
                     initialValue: _difficulty,
                     decoration: const InputDecoration(
@@ -155,7 +156,7 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
                         ? null
                         : (value) => setState(() => _difficulty = value),
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: context.spacing.lg),
                   TextFormField(
                     controller: _countController,
                     enabled: !_sending,
@@ -169,7 +170,7 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
                     validator: validateQuestionCount,
                   ),
                   if (_error != null) ...[
-                    const SizedBox(height: 16),
+                    SizedBox(height: context.spacing.lg),
                     Text(
                       _error!,
                       style: textTheme.bodyMedium?.copyWith(
@@ -177,7 +178,7 @@ class _NewChallengeScreenState extends State<NewChallengeScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   FilledButton.icon(
                     onPressed: _sending ? null : _send,
                     icon: _sending
