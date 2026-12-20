@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quiz_arena/models/player.dart';
+import 'package:quiz_arena/models/question.dart';
 import 'package:quiz_arena/models/solo_game_summary.dart';
 import 'package:quiz_arena/services/pending_score_store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -28,6 +30,96 @@ void main() {
     expect(matches.single['mode'], 'solo');
     expect(matches.single['points'], 420);
     expect(await store.count(), 1);
+  });
+
+  test('saves every answer of the game in match_answers', () async {
+    List<Question> questions = [
+      Question(
+        text: 'Capital of Egypt?',
+        category: 'Geography',
+        difficulty: 'easy',
+        correctAnswer: 'Cairo',
+        incorrectAnswers: ['Giza', 'Luxor', 'Aswan'],
+      ),
+      Question(
+        text: '5 x 5?',
+        category: 'Math',
+        difficulty: 'easy',
+        correctAnswer: '25',
+        incorrectAnswers: ['20', '10', '55'],
+      ),
+    ];
+    List<PlayerAnswer> answers = [
+      PlayerAnswer(answer: 'Cairo', isCorrect: true, points: 150, timeMs: 5000),
+      PlayerAnswer(answer: '20', isCorrect: false, points: 0, timeMs: 7000),
+    ];
+
+    await store.add(
+      SoloGameSummary(
+        gameId: 'g1',
+        uid: 'user-1',
+        category: null,
+        difficulty: 'easy',
+        points: 150,
+        correct: 1,
+        totalQuestions: 2,
+        timeMs: 12000,
+        bestStreak: 1,
+        questions: questions,
+        answers: answers,
+      ),
+    );
+
+    List<Map<String, Object?>> rows = await db.query(
+      'match_answers',
+      orderBy: 'question_index',
+    );
+    expect(rows, hasLength(2));
+    expect(rows[1]['match_id'], 'g1');
+    expect(rows[1]['question_text'], '5 x 5?');
+    expect(rows[1]['chosen_answer'], '20');
+    expect(rows[1]['correct_answer'], '25');
+    expect(rows[1]['is_correct'], 0);
+    expect(rows[1]['time_ms'], 7000);
+    expect(rows[0]['is_correct'], 1);
+    expect(rows[0]['points'], 150);
+  });
+
+  test('a timed-out answer is saved with no chosen answer', () async {
+    await store.add(
+      SoloGameSummary(
+        gameId: 'g1',
+        uid: 'user-1',
+        category: null,
+        difficulty: null,
+        points: 0,
+        correct: 0,
+        totalQuestions: 1,
+        timeMs: 20000,
+        bestStreak: 0,
+        questions: [
+          Question(
+            text: '10 + 5?',
+            category: 'Math',
+            difficulty: 'easy',
+            correctAnswer: '15',
+            incorrectAnswers: ['14', '16', '50'],
+          ),
+        ],
+        answers: [
+          PlayerAnswer(
+            answer: null,
+            isCorrect: false,
+            points: 0,
+            timeMs: 20000,
+          ),
+        ],
+      ),
+    );
+
+    Map<String, Object?> row = (await db.query('match_answers')).single;
+    expect(row['chosen_answer'], isNull);
+    expect(row['is_correct'], 0);
   });
 
   test('queues the same game only once', () async {

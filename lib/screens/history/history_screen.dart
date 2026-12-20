@@ -8,7 +8,6 @@ import '../../providers/history_provider.dart';
 import '../../services/local_database.dart';
 import '../../services/local_match_history.dart';
 import '../../services/result_service.dart';
-import '../widgets/guest_notice.dart';
 import 'accuracy_charts.dart';
 import '../../theme/app_spacing.dart';
 
@@ -24,27 +23,18 @@ class HistoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AuthViewModel auth = context.watch<AuthViewModel>();
-    if (auth.isGuest) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('History & Stats')),
-        body: const GuestNotice(
-          icon: Icons.history,
-          message:
-              "Guest games aren't saved. Create a free account to "
-              'keep your match history and see your accuracy charts.',
-        ),
-      );
-    }
     String uid = auth.currentUser!.uid;
+    bool isGuest = auth.isGuest;
     LocalDatabase? localDatabase = Provider.of<LocalDatabase?>(
       context,
       listen: false,
     );
 
     return ChangeNotifierProvider(
-      key: ValueKey(uid),
+      key: ValueKey((uid, isGuest)),
       create: (context) => HistoryProvider(
         uid,
+        isGuest: isGuest,
         service: service,
         local: localDatabase == null
             ? null
@@ -103,9 +93,7 @@ class _HistoryView extends StatelessWidget {
         if (provider.isOffline)
           MaterialBanner(
             leading: const Icon(Icons.cloud_off),
-            content: const Text(
-              "You're offline. Showing the games saved on this phone.",
-            ),
+            content: const Text("You're offline."),
             actions: [
               TextButton(onPressed: provider.load, child: const Text('Retry')),
             ],
@@ -113,8 +101,11 @@ class _HistoryView extends StatelessWidget {
         Expanded(
           child: TabBarView(
             children: [
-              _HistoryList(results: provider.results!),
-              _StatsView(stats: provider.stats!),
+              _HistoryList(
+                results: provider.results!,
+                isGuest: provider.isGuest,
+              ),
+              _StatsView(stats: provider.stats!, isGuest: provider.isGuest),
             ],
           ),
         ),
@@ -125,19 +116,37 @@ class _HistoryView extends StatelessWidget {
 
 class _HistoryList extends StatelessWidget {
   final List<GameResult> results;
+  final bool isGuest;
 
-  const _HistoryList({required this.results});
+  const _HistoryList({required this.results, required this.isGuest});
 
   String _formatDate(DateTime? date) {
     if (date == null) {
       return '';
     }
-    String minute = date.minute.toString().padLeft(2, '0');
-    return '${date.day}/${date.month}/${date.year} ${date.hour}:$minute';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final day = date.day.toString().padLeft(2, '0');
+    final hour = (date.hour + 11) % 12 + 1;
+    final minute = date.minute.toString().padLeft(2, '0');
+    final period = date.hour < 12 ? 'AM' : 'PM';
+    return '$day ${months[date.month - 1]} ${date.year}, $hour:$minute $period';
   }
 
   IconData _iconFor(GameResult result) {
-    if (result.waitingToUpload) {
+    if (!isGuest && result.waitingToUpload) {
       return Icons.cloud_upload;
     }
     if (!result.isChallenge) {
@@ -175,14 +184,15 @@ class _HistoryList extends StatelessWidget {
             String title = result.isChallenge
                 ? 'Challenge vs ${result.opponentNickname ?? 'friend'}'
                 : 'Solo game';
+            final date = _formatDate(result.createdAt);
             return Card(
               child: ListTile(
                 leading: Icon(_iconFor(result)),
                 title: Text(title),
                 subtitle: Text(
-                  '${result.resultText} · '
-                  '${result.correct}/${result.totalQuestions} correct\n'
-                  '${_formatDate(result.createdAt)}',
+                  '${isGuest ? '' : '${result.resultText} · '}'
+                  '${result.correct}/${result.totalQuestions} correct'
+                  '${date.isEmpty ? '' : '\n$date'}',
                 ),
                 isThreeLine: true,
                 trailing: Text('${result.points} pts'),
@@ -197,8 +207,9 @@ class _HistoryList extends StatelessWidget {
 
 class _StatsView extends StatelessWidget {
   final PlayerStats stats;
+  final bool isGuest;
 
-  const _StatsView({required this.stats});
+  const _StatsView({required this.stats, required this.isGuest});
 
   @override
   Widget build(BuildContext context) {
@@ -210,73 +221,85 @@ class _StatsView extends StatelessWidget {
         child: ListView(
           padding: EdgeInsets.all(context.spacing.lg),
           children: [
-            Card(
-              child: Padding(
-                padding: EdgeInsets.all(context.spacing.lg),
+            if (isGuest)
+              Card(
                 child: Column(
                   children: [
-                    Text('Accuracy', style: textTheme.titleMedium),
-                    SizedBox(height: context.spacing.sm),
-                    AccuracyDonut(stats: stats),
-                    SizedBox(height: context.spacing.sm),
-                    Text('${stats.correct} of ${stats.questions} correct'),
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(height: context.spacing.sm),
-            Card(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  context.spacing.sm,
-                  context.spacing.lg,
-                  context.spacing.lg,
-                  context.spacing.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.only(
-                        left: context.spacing.sm,
-                        bottom: context.spacing.md,
-                      ),
-                      child: Text(
-                        'Accuracy in your last '
-                        '${PlayerStats.recentGameCount} games',
-                        style: textTheme.titleMedium,
-                      ),
+                    ListTile(
+                      leading: const Icon(Icons.stars_outlined),
+                      title: const Text('Points earned'),
+                      trailing: Text('${stats.totalPoints} pts'),
                     ),
-                    RecentAccuracyChart(accuracy: stats.recentAccuracy),
+                    _row('Games played', '${stats.gamesPlayed}'),
+                    _row(
+                      'Correct answers',
+                      '${stats.correct} of ${stats.questions}',
+                    ),
+                    _row('Best streak', '${stats.bestStreak}'),
                   ],
                 ),
-              ),
-            ),
-            SizedBox(height: context.spacing.sm),
-            Card(
-              child: Column(
-                children: [
-                  _row('Games played', '${stats.gamesPlayed}'),
-                  _row('Challenge wins', '${stats.wins}'),
-                  _row('Challenge losses', '${stats.losses}'),
-                  _row('Challenge ties', '${stats.ties}'),
-                  _row('Best streak', '${stats.bestStreak}'),
-                  _row('Points earned', '${stats.totalPoints}'),
-                ],
-              ),
-            ),
-            SizedBox(height: context.spacing.lg),
-            Text('By category', style: textTheme.titleLarge),
-            SizedBox(height: context.spacing.sm),
-            if (stats.categories.isEmpty)
-              const Text('Play some games to see your categories.')
-            else
+              )
+            else ...[
               Card(
                 child: Padding(
                   padding: EdgeInsets.all(context.spacing.lg),
-                  child: CategoryAccuracyBars(stats: stats),
+                  child: Column(
+                    children: [
+                      Text('Accuracy', style: textTheme.titleMedium),
+                      SizedBox(height: context.spacing.sm),
+                      AccuracyDonut(stats: stats),
+                      SizedBox(height: context.spacing.sm),
+                      Text('${stats.correct} of ${stats.questions} correct'),
+                    ],
+                  ),
                 ),
               ),
+              SizedBox(height: context.spacing.sm),
+              Card(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(context.spacing.sm, context.spacing.lg, context.spacing.lg, context.spacing.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(left: context.spacing.sm, bottom: context.spacing.md),
+                        child: Text(
+                          'Accuracy in your last '
+                          '${PlayerStats.recentGameCount} games',
+                          style: textTheme.titleMedium,
+                        ),
+                      ),
+                      RecentAccuracyChart(accuracy: stats.recentAccuracy),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(height: context.spacing.sm),
+              Card(
+                child: Column(
+                  children: [
+                    _row('Games played', '${stats.gamesPlayed}'),
+                    _row('Challenge wins', '${stats.wins}'),
+                    _row('Challenge losses', '${stats.losses}'),
+                    _row('Challenge ties', '${stats.ties}'),
+                    _row('Best streak', '${stats.bestStreak}'),
+                    _row('Points earned', '${stats.totalPoints}'),
+                  ],
+                ),
+              ),
+              SizedBox(height: context.spacing.lg),
+              Text('By category', style: textTheme.titleLarge),
+              SizedBox(height: context.spacing.sm),
+              if (stats.categories.isEmpty)
+                const Text('Play some games to see your categories.')
+              else
+                Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(context.spacing.lg),
+                    child: CategoryAccuracyBars(stats: stats),
+                  ),
+                ),
+            ],
           ],
         ),
       ),
