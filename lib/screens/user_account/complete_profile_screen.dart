@@ -5,6 +5,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../utils/validators.dart';
 import '../pass_and_play/pass_and_play_setup_screen.dart';
+import '../../theme/app_spacing.dart';
 
 class CompleteProfileScreen extends StatefulWidget {
   const CompleteProfileScreen({super.key});
@@ -51,9 +52,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(context.spacing.xl),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: BoxConstraints(maxWidth: context.spacing.formWidth),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -61,7 +62,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                   children: [
                     if (message != null) ...[
                       Text(message, textAlign: TextAlign.center),
-                      const SizedBox(height: 16),
+                      SizedBox(height: context.spacing.lg),
                     ],
                     if (profile.needsProfile) ...[
                       TextFormField(
@@ -73,7 +74,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                           border: OutlineInputBorder(),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: context.spacing.lg),
                       FilledButton(
                         onPressed: busy ? null : _submit,
                         child: const Text('Save Profile'),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/profile_provider.dart';
 import '../../utils/validators.dart';
+import '../../theme/app_spacing.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({
@@ -49,9 +50,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: BoxConstraints(maxWidth: context.spacing.formWidth),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(context.spacing.xl),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -61,7 +62,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: Icon(Icons.person, size: 40),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   TextFormField(
                     controller: _nicknameController,
                     enabled: !isUpdating,
@@ -73,7 +74,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       border: OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: context.spacing.md),
                   TextFormField(
                     initialValue: widget.email,
                     readOnly: true,
@@ -83,7 +84,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       border: OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: context.spacing.lg),
                   if (message != null) ...[
                     Text(
                       message,
@@ -91,7 +92,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         color: theme.colorScheme.error,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: context.spacing.sm),
                   ],
                   FilledButton(
                     onPressed: isUpdating ? null : _save,

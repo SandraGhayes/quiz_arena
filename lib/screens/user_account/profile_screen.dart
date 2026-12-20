@@ -7,6 +7,7 @@ import '../../services/pending_score_store.dart';
 import '../../services/score_sync.dart';
 import 'edit_profile_screen.dart';
 import 'sign_up.dart';
+import '../../theme/app_spacing.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -191,12 +192,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: BoxConstraints(maxWidth: context.spacing.formWidth),
             child: RefreshIndicator(
               onRefresh: _refreshProfile,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                padding: EdgeInsets.fromLTRB(context.spacing.xl, context.spacing.lg, context.spacing.xl, context.spacing.xl),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -208,27 +209,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: const Icon(Icons.person_outline, size: 32),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: context.spacing.md),
                     Text(
                       nickname,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.headlineSmall,
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: context.spacing.sm),
                     Center(
                       child: Chip(
                         label: Text(isGuest ? 'Guest' : 'Registered'),
                       ),
                     ),
                     if (totalPoints != null) ...[
-                      const SizedBox(height: 16),
+                      SizedBox(height: context.spacing.lg),
                       Card(
                         margin: EdgeInsets.zero,
                         color: colors.primaryContainer,
                         child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: context.spacing.lg,
+                            vertical: context.spacing.xs,
                           ),
                           leading: Icon(
                             Icons.stars_outlined,
@@ -255,7 +256,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         textAlign: TextAlign.center,
                       ),
                     if (!isGuest && (email.isNotEmpty || joinedAt != null)) ...[
-                      const SizedBox(height: 12),
+                      SizedBox(height: context.spacing.md),
                       Card(
                         margin: EdgeInsets.zero,
                         child: Column(
@@ -286,7 +287,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 16),
+                    SizedBox(height: context.spacing.lg),
                     if (profile.isLoading)
                       const Center(child: CircularProgressIndicator()),
                     if (message != null || _pointsError != null) ...[

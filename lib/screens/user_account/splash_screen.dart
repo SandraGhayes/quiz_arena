@@ -65,7 +65,7 @@ class SplashScreen extends StatelessWidget {
                   semanticsLabel: 'Starting Quiz Arena',
                 ),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: context.spacing.md),
               Text(
                 'Loading...',
                 style: theme.textTheme.bodySmall?.copyWith(
