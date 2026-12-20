@@ -31,6 +31,7 @@ import 'services/score_sync.dart';
 import 'services/settings_store.dart';
 import 'services/solo_result_saver.dart';
 import 'services/sound_service.dart';
+import 'services/switchable_sound_service.dart';
 import 'services/shared_pack_store.dart';
 import 'services/trivia_api.dart';
 import 'services/user_service.dart';
@@ -97,7 +98,10 @@ Future<void> main() async {
         Provider<ScoreSync>.value(value: scoreSync),
         Provider<LocalDatabase>.value(value: localDatabase),
         Provider<SoundService>(
-          create: (context) => AssetSoundService(),
+          create: (context) => SwitchableSoundService(
+            AssetSoundService(),
+            enabled: () => settings.settings.soundEffects,
+          ),
           dispose: (context, sounds) => sounds.dispose(),
         ),
         Provider<ApiQuestionSource>.value(value: apiQuestionSource),
