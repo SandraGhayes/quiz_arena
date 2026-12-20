@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/user_service.dart';
@@ -10,39 +11,55 @@ class ProfileProvider extends ChangeNotifier {
 
   final UserService userService;
   String? _uid;
+  bool _isGuest = false;
   int _request = 0;
   UserProfile? profile;
   bool isLoading = false;
   bool isSaving = false;
+  bool isUpdating = false;
   bool hasLoaded = false;
   String? errorMessage;
+  String? updateErrorMessage;
   String? pendingNickname;
 
   bool get needsProfile =>
       pendingNickname != null || (hasLoaded && profile?.isComplete != true);
 
-  void setSession(String? uid) {
-    if (uid == _uid) return;
+  void clearUpdateError() {
+    if (updateErrorMessage == null) return;
+    updateErrorMessage = null;
+    notifyListeners();
+  }
+
+  void setSession(String? uid, {bool isGuest = false}) {
+    if (uid == _uid) {
+      _isGuest = isGuest;
+      return;
+    }
     clear();
     _uid = uid;
+    _isGuest = isGuest;
     if (uid != null) unawaited(refresh());
   }
 
   void clear() {
     _request++;
     _uid = null;
+    _isGuest = false;
     profile = null;
     hasLoaded = false;
     isLoading = false;
     isSaving = false;
+    isUpdating = false;
     errorMessage = null;
+    updateErrorMessage = null;
     pendingNickname = null;
     notifyListeners();
   }
 
   Future<void> refresh() async {
     final uid = _uid;
-    if (uid == null || isLoading || isSaving) return;
+    if (uid == null || isLoading || isSaving || isUpdating) return;
     final request = ++_request;
     isLoading = true;
     errorMessage = null;
@@ -68,7 +85,7 @@ class ProfileProvider extends ChangeNotifier {
 
   Future<bool> save(String nickname) async {
     final uid = _uid;
-    if (uid == null || isSaving) return false;
+    if (uid == null || isSaving || isUpdating) return false;
     final request = ++_request;
     isLoading = false;
     isSaving = true;
@@ -99,6 +116,48 @@ class ProfileProvider extends ChangeNotifier {
     } finally {
       if (request == _request) {
         isSaving = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<bool> updateNickname(String nickname) async {
+    if (isUpdating || isSaving) return false;
+    final uid = _uid;
+    if (uid == null ||
+        profile?.uid != uid ||
+        profile?.isComplete != true ||
+        _isGuest) {
+      updateErrorMessage = _isGuest
+          ? 'Create an account to edit your profile.'
+          : 'Please complete your profile first.';
+      notifyListeners();
+      return false;
+    }
+
+    final request = ++_request;
+    isLoading = false;
+    isUpdating = true;
+    updateErrorMessage = null;
+    notifyListeners();
+    try {
+      final updated = await userService.updateNickname(uid, nickname);
+      if (request != _request) return false;
+      profile = updated;
+      return true;
+    } catch (error) {
+      if (request != _request) return false;
+      updateErrorMessage =
+          error is FirebaseException && error.code == 'permission-denied'
+          ? 'Unable to update your profile.'
+          : profileErrorMessage(
+              error,
+              'Something went wrong. Please try again.',
+            );
+      return false;
+    } finally {
+      if (request == _request) {
+        isUpdating = false;
         notifyListeners();
       }
     }

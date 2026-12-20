@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:quiz_arena/main.dart';
 import 'package:quiz_arena/providers/auth_provider.dart';
 import 'package:quiz_arena/screens/firebase_error_screen.dart';
@@ -12,6 +13,7 @@ import 'package:quiz_arena/screens/user_account/login_screen.dart';
 import 'package:quiz_arena/screens/user_account/complete_profile_screen.dart';
 import 'package:quiz_arena/screens/user_account/sign_up.dart';
 import 'package:quiz_arena/services/auth_service.dart';
+import 'package:quiz_arena/services/pending_score_store.dart';
 import 'package:quiz_arena/services/user_service.dart';
 
 void main() {
@@ -99,6 +101,7 @@ void main() {
       of: find.byType(AlertDialog),
       matching: find.widgetWithText(FilledButton, 'Logout'),
     );
+    await tester.ensureVisible(logout);
     await tester.tap(logout);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
@@ -119,6 +122,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Could not log out. Please try again.'), findsOneWidget);
     expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
 
     repository.logoutResult = Completer<void>();
     await tester.tap(logout);
@@ -159,12 +164,15 @@ void main() {
     final repository = _TestSessionRepository(sessions);
     late AuthViewModel auth;
     await tester.pumpWidget(
-      QuizArenaApp(
-        initializeFirebase: () async {},
-        createAuthViewModel: () => auth = AuthViewModel(
-          authStateChanges: sessions.stream,
-          authRepository: repository,
-          userService: _TestUserService(null),
+      Provider<PendingScoreStore>.value(
+        value: _TestPendingScores(),
+        child: QuizArenaApp(
+          initializeFirebase: () async {},
+          createAuthViewModel: () => auth = AuthViewModel(
+            authStateChanges: sessions.stream,
+            authRepository: repository,
+            userService: _TestUserService(null),
+          ),
         ),
       ),
     );
@@ -215,8 +223,11 @@ void main() {
 
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, 'Guest'), findsOneWidget);
-    expect(find.text('Not registered'), findsOneWidget);
+    expect(find.widgetWithText(Chip, 'Guest'), findsOneWidget);
+    expect(find.text('Email'), findsNothing);
+    expect(find.text('Member since'), findsNothing);
+    expect(find.text('Total earned points'), findsOneWidget);
+    expect(find.text('420'), findsOneWidget);
     expect(find.text('Edit Profile'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Create Account'), findsOneWidget);
 
@@ -690,6 +701,10 @@ void main() {
     expect(find.text('player@example.com'), findsOneWidget);
     expect(find.text('Registered'), findsOneWidget);
     expect(find.text('Logout'), findsOneWidget);
+    expect(find.text('Total earned points'), findsOneWidget);
+    expect(find.text('1,250'), findsOneWidget);
+    expect(find.text('Member since'), findsOneWidget);
+    expect(find.text('Dec 10, 2026'), findsOneWidget);
 
     await tester.tap(find.text('Edit Profile'));
     await tester.pumpAndSettle();
@@ -712,13 +727,82 @@ void main() {
 
     await tester.tap(find.text('Edit Profile'));
     await tester.pumpAndSettle();
+    await tester.enterText(fields.first, 'AnotherName');
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
+    expect(find.text('QuizMaster'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
+    final service = auth.profileProvider.userService as _TestUserService;
+    await tester.tap(find.text('Edit Profile'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomeScreen), findsOneWidget);
+    for (final (nickname, message) in [
+      ('', 'Please enter a nickname.'),
+      ('ab', 'Nickname must be between 3 and 15 characters.'),
+      ('1234567890123456', 'Nickname must be between 3 and 15 characters.'),
+      ('bad-name', 'Use only letters, numbers and _.'),
+    ]) {
+      await tester.enterText(fields.first, nickname);
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+    }
+    expect(service.updateCalls, 0);
+
+    service.saveError = const ProfileException(
+      'This nickname is already taken.',
+    );
+    await tester.enterText(fields.first, 'NewName');
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('This nickname is already taken.'), findsOneWidget);
+    expect(
+      tester.widget<EditableText>(fields.first).controller.text,
+      'NewName',
+    );
+
+    service.saveError = FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'unavailable',
+    );
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Please check your internet connection and try again.'),
+      findsOneWidget,
+    );
+
+    service.saveError = null;
+    service.updatePending = Completer<void>();
+    await tester.tap(find.text('Save Changes'));
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Cancel'))
+          .onPressed,
+      isNull,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.widgetWithText(AppBar, 'Edit Profile'), findsOneWidget);
+    expect(service.updateCalls, 3);
+    service.updatePending!.complete();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
+    expect(find.text('NewName'), findsOneWidget);
+    expect(find.text('Profile updated successfully.'), findsOneWidget);
+
+    sessions.add(null);
+    await tester.pumpAndSettle();
+    sessions.add(_TestUser());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('NewName'), findsOneWidget);
   });
 }
 
@@ -826,17 +910,28 @@ class _TestAuthViewModel extends AuthViewModel {
   }
 }
 
-const _savedProfile = UserProfile(
+final _savedProfile = UserProfile(
   uid: 'test-player',
   nickname: 'QuizMaster',
   nicknameLower: 'quizmaster',
+  totalPoints: 1250,
+  createdAt: DateTime(2026, 12, 10),
 );
+
+class _TestPendingScores extends PendingScoreStore {
+  _TestPendingScores() : super(() async => throw UnimplementedError());
+
+  @override
+  Future<int> pendingPoints(String uid) async => uid == 'test-player' ? 420 : 0;
+}
 
 class _TestUserService extends UserService {
   _TestUserService(this.profile);
 
   UserProfile? profile;
   Object? saveError;
+  Completer<void>? updatePending;
+  int updateCalls = 0;
 
   @override
   Future<UserProfile?> getUser(
@@ -855,6 +950,20 @@ class _TestUserService extends UserService {
       uid: uid,
       nickname: nickname,
       nicknameLower: nickname.toLowerCase(),
+    );
+  }
+
+  @override
+  Future<UserProfile> updateNickname(String uid, String nickname) async {
+    updateCalls++;
+    if (saveError case final error?) throw error;
+    await updatePending?.future;
+    return profile = UserProfile(
+      uid: uid,
+      nickname: nickname,
+      nicknameLower: nickname.toLowerCase(),
+      createdAt: profile?.createdAt,
+      totalPoints: profile?.totalPoints ?? 0,
     );
   }
 }

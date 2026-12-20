@@ -67,6 +67,8 @@ lib/
 
 ### Pass-and-play (Member 3, done)
 - 2–4 players on one phone, each with a different name (max 15 characters).
+- The setup screen has a category (from the API, via the shared `CategoryField` widget), a difficulty and 5–50 questions (`validateQuestionCount`).
+- The question screen shows the player's score and puts the answers in a 2×2 grid in landscape or on screens 600px and wider (same rule as the solo screen).
 - Everyone gets the same questions in the same order, with 20 seconds per question. Each player plays their whole turn, then passes the phone.
 - After an answer, a player only sees whether they were right. The correct answers appear on the results screen at the end, so earlier players can't tell later ones.
 - The highest score wins. If scores are equal, the lower total answer time wins. If both are equal, it's a tie.
@@ -100,65 +102,68 @@ challenges/{challengeId}
   questions: [ {text, category, difficulty, correctAnswer, incorrectAnswers} ]
   scores: { <uid>: { points, correct, timeMs, submittedAt } }
   winnerUid                                   // null when completed means a tie
+  startedBy: [uid]                            // players who pressed Start
   createdAt, completedAt
 
 results/{challengeId}_{uid}
   uid, challengeId, mode: "challenge", opponentUid, opponentNickname,
   category, difficulty, points, correct, totalQuestions, timeMs, bestStreak,
-  outcome: win | loss | tie | null, createdAt
+  outcome: win | loss | tie | declined | null, createdAt
 ```
 Flow:
-- The challenger finds a friend by nickname, picks the settings, and fetches the questions **once**. They are stored in the challenge, so both players answer the same questions.
-- The challenger can play straight away. The friend has to accept first (or decline).
+- The challenger finds a friend by nickname, picks the settings (5–50 questions), and fetches the questions **once**. They are stored in the challenge, so both players answer the same questions.
+- The challenger can play straight away. The friend has to accept first (or decline). If the friend declines after the challenger played, the challenger's result gets `outcome: "declined"`.
 - Each player plays once with the normal 20 second timer and `ScoreCalculator`. Leaving during the game sends the score so far.
-- The winner uses the same rule as pass-and-play.
+- The winner uses the same rule as pass-and-play (`Challenge.pickWinner`).
+- The challenge list has a Sent / Received filter. Guests see a "create an account" message instead, because friends find each other by nickname.
+
+**Only the first attempt counts, even offline:**
+- Pressing Start saves the attempt in SQLite right away (`ChallengeAttemptStore`, using the `matches`, `match_answers` and `pending_scores` tables with mode `"challenge"`) and updates it after every answer. It also adds the player to `startedBy`.
+- If the upload fails (no internet), the game ends on a "saved, will be sent later" screen. `ChallengesProvider` uploads saved attempts when the connection comes back (`connectivity_plus`), and also when the challenge screens open.
+- A challenge with a saved attempt, or with the player in `startedBy`, can't be played again. If someone started on another phone and never finished, they get a "Send 0 points" button so the challenge can still end.
+- `PendingScoreStore.pending()` only returns solo rows, so Member 4's `ScoreSync` never uploads challenge attempts as solo games.
 
 **A challenge only counts once.** `ChallengeService.submitScore` does everything in one Firestore transaction:
 1. If this player already has a score in the challenge, it does nothing. A retry or double-tap is safe.
 2. It writes the player's score and `results/{challengeId}_{uid}`. The fixed id means a re-sync overwrites the same document instead of making a new one.
 3. If the opponent has already played **and** `status != "completed"`, it sets `winnerUid`, sets `status = "completed"`, fills in both results' `outcome`, and adds each player's points to the leaderboards (`LeaderboardService.addPoints`), all in that same transaction.
 
-**Member 2:** challenges get their questions from the shared `QuestionSource` in `main.dart`, so nothing to change for the source. `new_challenge_screen.dart` still has a fixed category list. Swap in the API categories there.
-**Member 4:** if offline games are uploaded later, use the same idea: a fixed result id and a transaction that skips results that already exist.
+**Security rules for challenges:** a challenge can only be created as `pending` by its sender, to someone else, with 1–50 questions. An update may only change `status`, `scores`, `winnerUid`, `completedAt` and `startedBy`; a player can only write their own score and their own `startedBy` entry; only the invited player can accept or decline.
+
 **Member 5:** for "challenge received / finished" notifications, use `ChallengesProvider` (available on every screen after login). Its `challenges` list updates live, so react to new `pending` challenges or a `status` changing to `completed`.
 
 ### Leaderboards, match history & stats (Member 3)
 Firestore layout:
 ```
 users/{uid}.totalPoints                      // all-time leaderboard
-leaderboards/{week}/entries/{uid}            // weekly leaderboard
+leaderboards/{week}/entries/{uid}            // weekly leaderboard: best single game
   nickname, points
 results/{gameId}_{uid}                       // one per game per player, used for history and stats
   uid, mode: "solo" | "challenge", category, difficulty, points, correct,
   totalQuestions, timeMs, bestStreak, outcome, createdAt
   (challenges also have challengeId, opponentUid, opponentNickname)
 ```
-- **Points are only added in one place:** `LeaderboardService.addPoints(transaction, uid, nickname, points)`. It adds to `users/{uid}.totalPoints` and to this week's entry with `FieldValue.increment`. Always call it **inside the same transaction that saves the result**, so the leaderboard can't drift from the results and a result can't count twice.
-- **Week key:** ISO week of the device date, for example `2026-W50` (`LeaderboardService.weekKey`). A new week has no entries, so the weekly board starts empty on its own.
-- **Leaderboard screen:** All time and This week tabs, top 50, players with equal points share a rank, and your own rank is always shown at the top. Your rank is "how many players have more points than you + 1".
-- **History & Stats screen:** reads all `results` where `uid` is you, newest first. Stats are worked out from that list: accuracy (correct ÷ questions), games played, challenge wins/losses/ties, best streak, points earned, and a per-category breakdown (`Mixed` when the category was "any").
+- **Points are only added in one place:** `LeaderboardService.addPoints`. It adds every game to `users/{uid}.totalPoints` (all time), and keeps **each player's best single game of the week** in the weekly entry (the spec's "keeping each player's best weekly score"). Always call it **inside the same transaction that saves the result**, so the leaderboard can't drift from the results and a result can't count twice. Because a Firestore transaction must read before it writes, call `readWeeklyBest` first, then `addPoints(..., weeklyBest: ...)`.
+- **Week key:** ISO week, for example `2026-W50` (`LeaderboardService.weekKey`). A solo score uploaded later counts for the week it was **played** (`SoloGameSummary.playedAt`). A new week has no entries, so the weekly board starts empty on its own.
+- **Leaderboard screen:** All time and This week tabs, top 50, players with equal points share a rank (`Leaderboard.sharedRanks`), and your own rank is always shown at the top. Your rank is "how many players have more points than you + 1". Guests can look but aren't ranked.
+- **History & Stats screen:** reads all `results` where `uid` is you, newest first, plus games saved on the phone that aren't uploaded yet (`LocalMatchHistory`, shown with an upload icon). Without internet it shows every game stored on the phone under an "offline" banner. Stats are worked out from that list: accuracy (correct ÷ questions), games played, challenge wins/losses/ties, best streak, points earned, and a per-category breakdown (`Mixed` when the category was "any").
+- **Accuracy charts** (`fl_chart`): a correct/wrong donut, accuracy in the last 10 games, and one bar per category.
 - This query needs a composite index (`results`: `uid` ascending, `createdAt` descending). It is in `firestore.indexes.json`.
 - **Pass-and-play is not saved** to history or the leaderboards, because we can't tell which player on the shared phone is the logged-in user.
 
-**Member 2 (solo games):** when a solo game ends, save it like this. The points then appear on both leaderboards and in history:
-```dart
-ResultService results = ResultService();
-String gameId = results.newGameId();
-await results.saveSoloResult(
-  gameId: gameId,
-  uid: FirebaseAuth.instance.currentUser!.uid,
-  category: category,
-  difficulty: difficulty,
-  points: player.score,
-  correct: player.correctCount,
-  totalQuestions: questions.length,
-  timeMs: player.totalTimeMs,
-  bestStreak: player.bestStreak,
-);
-```
-Create the `gameId` **once per game**. `saveSoloResult` uses the fixed id `{gameId}_{uid}` and does nothing if that result already exists, so calling it again (retry, double-tap) never adds points twice.
+**Solo games** are saved through `ResultService.saveSoloResult` (called by `FirestoreSoloResultSaver`). It uses the fixed id `{gameId}_{uid}` and does nothing if that result already exists, so a retry or an offline re-upload never adds points twice.
 
-**Member 4 (offline games):** store the `gameId` with the offline game and upload it later through `saveSoloResult` with that same id. Re-uploading the same game is then safe.
+### Theme colours in Member 3 screens
+Member 3 screens take every colour from `Theme.of(context).colorScheme` and every text style from the `TextTheme`: a correct answer uses `primaryContainer`, a wrong one `errorContainer`, trophies and first place use `tertiary`/`tertiaryContainer`. **Member 5:** changing the theme in `main.dart` changes these screens too.
+
+### Testing (Member 3)
+Classes take their dependencies in the constructor so tests can pass fakes: `ChallengeService({db, leaderboard})`, `LeaderboardService({db})`, `ResultService({db, leaderboard})`, `ChallengesProvider(challengeService:, userService:, attemptStore:, connectivityChanges:)`, `HistoryProvider(uid, service:, local:)`, `LeaderboardProvider(uid, service:)`. `Challenge.fromMap` and `GameResult.fromMap` build models without Firestore. Pure logic to unit-test: `Challenge.pickWinner` / `outcomeFor` / `canPlay`, `LeaderboardService.isNewWeeklyBest` / `weekKey`, `Leaderboard.sharedRanks`, `PlayerStats`, `HistoryProvider.merge`.
+
+The Member 3 tests (unit, repository, view-model, widget and integration) are listed with their IDs in `test/MEMBER3_TEST_CASES.md`, ready to copy into the project document. They need no internet or Firebase project:
+- **Dev packages:** `fake_cloud_firestore` (Firestore with transactions, used by the service tests and the friend challenge integration test) and `fake_async` (controls the question timer in view-model tests).
+- **Shared fakes:** `test/helpers/member3_fakes.dart` has a fake `QuestionSource`, `ChallengeService`, `UserService`, an in-memory `ChallengeAttemptStore` and sample questions whose right answer is always `right <n>`. Other members can reuse them.
+- `HistoryScreen` and `LeaderboardScreen` take an optional `service:` so widget tests can pass a fake. The app doesn't pass one, so they use Firestore as before.
+- Integration tests: `integration_test/pass_and_play_test.dart` and `integration_test/friend_challenge_test.dart` (run with `-d <emulator id>`). **Whoever builds the adb auto-test script:** include these two files.
 
 ### Home screen
 `lib/screens/home_screen.dart` is a placeholder with Pass & Play, Friend Challenges, Leaderboards and History & Stats buttons. **Member 5** can redesign it. Just keep buttons that open `PassAndPlaySetupScreen`, `ChallengesScreen`, `LeaderboardScreen` and `HistoryScreen`.

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+/// "Pass the phone to ..." screen shown between two players' turns, so
+/// nobody sees the next player's questions early.
 class HandoffView extends StatelessWidget {
   final String playerName;
   final int turnNumber;

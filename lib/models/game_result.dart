@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// One game in the match history (a solo game or a challenge).
 class GameResult {
   static const String solo = 'solo';
   static const String challenge = 'challenge';
@@ -7,6 +8,10 @@ class GameResult {
   static const String win = 'win';
   static const String loss = 'loss';
   static const String tie = 'tie';
+
+  /// The challenger already played, then the friend declined. The game is
+  /// kept in history but counts as neither a win nor a loss.
+  static const String declined = 'declined';
 
   final String id;
   final String mode;
@@ -21,7 +26,11 @@ class GameResult {
   final String? opponentNickname;
   final DateTime? createdAt;
 
+  /// True for a game read from the phone that hasn't reached Firestore yet.
+  final bool waitingToUpload;
+
   GameResult({
+    this.waitingToUpload = false,
     required this.id,
     required this.mode,
     required this.category,
@@ -37,11 +46,14 @@ class GameResult {
   });
 
   factory GameResult.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    Map<String, dynamic> data = doc.data() ?? {};
+    return GameResult.fromMap(doc.id, doc.data() ?? {});
+  }
+
+  factory GameResult.fromMap(String id, Map<String, dynamic> data) {
     Timestamp? created = data['createdAt'] as Timestamp?;
 
     return GameResult(
-      id: doc.id,
+      id: id,
       mode: (data['mode'] ?? solo) as String,
       category: data['category'] as String?,
       difficulty: data['difficulty'] as String?,
@@ -59,6 +71,9 @@ class GameResult {
   bool get isChallenge => mode == challenge;
 
   String get resultText {
+    if (waitingToUpload) {
+      return isChallenge ? 'Challenge, waiting to upload' : 'Waiting to upload';
+    }
     if (!isChallenge) {
       return 'Solo game';
     }
@@ -70,6 +85,9 @@ class GameResult {
     }
     if (outcome == tie) {
       return 'Tie';
+    }
+    if (outcome == declined) {
+      return 'Declined by opponent';
     }
     return 'Waiting for opponent';
   }

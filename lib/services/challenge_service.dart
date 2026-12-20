@@ -1,11 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/challenge.dart';
+import '../models/game_result.dart';
 import '../models/question.dart';
 import 'leaderboard_service.dart';
-import 'score_calculator.dart';
 import 'user_service.dart';
 
+/// A challenge problem with a message that can be shown to the player.
 class ChallengeException implements Exception {
   final String message;
 
@@ -15,8 +16,19 @@ class ChallengeException implements Exception {
   String toString() => message;
 }
 
+/// Reads and writes friend challenges in Firestore.
+///
+/// challenges/{id} holds both players, the status, the stored questions
+/// and each player's score. Every player also gets a result document
+/// results/{challengeId}_{uid}; the fixed id means a retried upload can
+/// never create a second result.
 class ChallengeService {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFirestore _db;
+  final LeaderboardService _leaderboard;
+
+  ChallengeService({FirebaseFirestore? db, LeaderboardService? leaderboard})
+      : _db = db ?? FirebaseFirestore.instance,
+        _leaderboard = leaderboard ?? LeaderboardService(db: db);
 
   CollectionReference<Map<String, dynamic>> get _challenges =>
       _db.collection('challenges');
@@ -26,6 +38,8 @@ class ChallengeService {
     return _db.collection('results').doc('${challengeId}_$uid');
   }
 
+  /// Saves a new pending challenge with the questions already in it, so
+  /// both players get exactly the same questions.
   Future<String> createChallenge({
     required UserProfile from,
     required UserProfile to,
@@ -43,7 +57,7 @@ class ChallengeService {
       'category': category,
       'difficulty': difficulty,
       'questions': questions.map((question) => question.toMap()).toList(),
-      'scores': {},
+      'scores': <String, dynamic>{},
       'winnerUid': null,
       'createdAt': FieldValue.serverTimestamp(),
       'completedAt': null,
@@ -51,6 +65,7 @@ class ChallengeService {
     return ref.id;
   }
 
+  /// Live list of every challenge [uid] sent or received, newest first.
   Stream<List<Challenge>> watchMyChallenges(String uid) {
     return _challenges
         .where('players', arrayContains: uid)
@@ -84,6 +99,14 @@ class ChallengeService {
     return _respond(challengeId, uid, Challenge.declined);
   }
 
+  /// Records that [uid] pressed Start. Not a transaction on purpose: when
+  /// the phone is offline Firestore keeps the write and sends it later.
+  Future<void> markStarted(String challengeId, String uid) {
+    return _challenges.doc(challengeId).update({
+      'startedBy': FieldValue.arrayUnion([uid]),
+    });
+  }
+
   Future<void> _respond(String challengeId, String uid, String newStatus) {
     DocumentReference<Map<String, dynamic>> ref = _challenges.doc(challengeId);
     return _db.runTransaction((transaction) async {
@@ -97,9 +120,19 @@ class ChallengeService {
         return;
       }
       transaction.update(ref, {'status': newStatus});
+      if (newStatus == Challenge.declined &&
+          challenge.hasSubmitted(challenge.fromUid)) {
+        transaction.update(_resultRef(challengeId, challenge.fromUid), {
+          'outcome': GameResult.declined,
+        });
+      }
     });
   }
 
+  /// Saves [uid]'s score in one transaction. A second score from the same
+  /// player is ignored, so a challenge only counts once. When this is the
+  /// second score, the same transaction picks the winner, marks the
+  /// challenge completed and adds both players' points to the leaderboards.
   Future<void> submitScore({
     required String challengeId,
     required String uid,
@@ -154,46 +187,40 @@ class ChallengeService {
 
       ChallengeScore? opponentScore = challenge.scores[opponentUid];
       if (opponentScore != null && !challenge.isCompleted) {
-        int comparison = ScoreCalculator.compareResults(
-          points,
-          timeMs,
-          opponentScore.points,
-          opponentScore.timeMs,
-        );
+        String week = LeaderboardService.currentWeekKey();
+        int? myWeeklyBest =
+            await _leaderboard.readWeeklyBest(transaction, uid, week);
+        int? opponentWeeklyBest =
+            await _leaderboard.readWeeklyBest(transaction, opponentUid, week);
 
-        String? winnerUid;
-        String myOutcome = 'tie';
-        String opponentOutcome = 'tie';
-        if (comparison < 0) {
-          winnerUid = uid;
-          myOutcome = 'win';
-          opponentOutcome = 'loss';
-        } else if (comparison > 0) {
-          winnerUid = opponentUid;
-          myOutcome = 'loss';
-          opponentOutcome = 'win';
-        }
+        ChallengeScore myScore =
+            ChallengeScore(points: points, correct: correct, timeMs: timeMs);
+        String? winnerUid =
+            Challenge.pickWinner(uid, myScore, opponentUid, opponentScore);
 
         challengeUpdates['status'] = Challenge.completed;
         challengeUpdates['winnerUid'] = winnerUid;
         challengeUpdates['completedAt'] = FieldValue.serverTimestamp();
-        myResult['outcome'] = myOutcome;
+        myResult['outcome'] = Challenge.outcomeFor(uid, winnerUid);
 
         transaction.update(_resultRef(challengeId, opponentUid), {
-          'outcome': opponentOutcome,
+          'outcome': Challenge.outcomeFor(opponentUid, winnerUid),
         });
-        LeaderboardService leaderboard = LeaderboardService();
-        leaderboard.addPoints(
+        _leaderboard.addPoints(
           transaction,
-          uid,
-          challenge.nicknameOf(uid),
-          points,
+          uid: uid,
+          nickname: challenge.nicknameOf(uid),
+          points: points,
+          week: week,
+          weeklyBest: myWeeklyBest,
         );
-        leaderboard.addPoints(
+        _leaderboard.addPoints(
           transaction,
-          opponentUid,
-          challenge.nicknameOf(opponentUid),
-          opponentScore.points,
+          uid: opponentUid,
+          nickname: challenge.nicknameOf(opponentUid),
+          points: opponentScore.points,
+          week: week,
+          weeklyBest: opponentWeeklyBest,
         );
       }
 

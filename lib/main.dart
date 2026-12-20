@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -16,6 +17,7 @@ import 'services/api/api_client.dart';
 import 'services/api_question_source.dart';
 import 'services/cached_question_source.dart';
 import 'services/category_cache.dart';
+import 'services/challenge_attempt_store.dart';
 import 'services/database_key.dart';
 import 'services/database_lifecycle.dart';
 import 'services/local_database.dart';
@@ -68,12 +70,21 @@ void main() {
   ScoreSync scoreSync = ScoreSync(
     store: pendingScores,
     createUploader: FirestoreSoloResultSaver.new,
+    canUpload: (uid) {
+      final user = FirebaseAuth.instance.currentUser;
+      return user != null && !user.isAnonymous && user.uid == uid;
+    },
+  );
+
+  ChallengeAttemptStore challengeAttempts = ChallengeAttemptStore(
+    () => localDatabase.database,
   );
 
   runApp(
     MultiProvider(
       providers: [
         Provider<PendingScoreStore>.value(value: pendingScores),
+        Provider<ChallengeAttemptStore>.value(value: challengeAttempts),
         Provider<PackRepository>.value(value: packRepository),
         Provider<PackSharing>.value(value: packSharing),
         Provider<ScoreSync>.value(value: scoreSync),
@@ -190,6 +201,10 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
                     create: (context) => ChallengesProvider(
                       uid: user.uid,
                       questionSource: context.read<QuestionSource>(),
+                      attemptStore: Provider.of<ChallengeAttemptStore?>(
+                        context,
+                        listen: false,
+                      ),
                     ),
                     child: _buildApp(const HomeScreen()),
                   );

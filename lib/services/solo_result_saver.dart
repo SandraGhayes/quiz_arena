@@ -32,6 +32,7 @@ class FirestoreSoloResultSaver implements SoloResultSaver {
       totalQuestions: summary.totalQuestions,
       timeMs: summary.timeMs,
       bestStreak: summary.bestStreak,
+      playedAt: summary.playedAt,
     );
   }
 }

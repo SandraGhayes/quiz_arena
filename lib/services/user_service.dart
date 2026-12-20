@@ -15,14 +15,19 @@ class ProfileException implements Exception {
 String profileErrorMessage(Object error, String fallback) {
   if (error is ProfileException) return error.message;
   if (error is! FirebaseException) return fallback;
-  return switch (error.code) {
-    'permission-denied' || 'unauthenticated' =>
-      'Your account could not access the profile. Try again or log in again.',
-    'unavailable' || 'network-request-failed' || 'deadline-exceeded' =>
-      'Please check your internet connection and try again.',
-    'aborted' => 'The profile could not be saved. Please try again.',
-    _ => fallback,
-  };
+  switch (error.code) {
+    case 'permission-denied':
+    case 'unauthenticated':
+      return 'Your account could not access the profile. Try again or log in again.';
+    case 'unavailable':
+    case 'network-request-failed':
+    case 'deadline-exceeded':
+      return 'Please check your internet connection and try again.';
+    case 'aborted':
+      return 'The profile could not be saved. Please try again.';
+    default:
+      return fallback;
+  }
 }
 
 class UserService {
@@ -88,6 +93,11 @@ class UserService {
       }
 
       final profile = user.exists ? UserProfile.fromDoc(user) : null;
+      if (profile?.isComplete == true && profile?.nicknameLower != normalized) {
+        throw const ProfileException(
+          'Use the existing nickname to complete this profile.',
+        );
+      }
       final oldNames = {
         profile?.nicknameLower,
         profile?.nickname.toLowerCase(),
@@ -117,7 +127,7 @@ class UserService {
           'totalPoints': 0,
           'createdAt': FieldValue.serverTimestamp(),
         });
-      } else if (!profile.isComplete || profile.nicknameLower != normalized) {
+      } else if (!profile.isComplete) {
         transaction.update(userRef, {
           'nickname': name,
           'nicknameLower': normalized,
@@ -135,5 +145,67 @@ class UserService {
     return result.docs.isEmpty
         ? null
         : UserProfile.fromDoc(result.docs.first, fallbackNickname: nickname);
+  }
+
+  Future<UserProfile> updateNickname(String uid, String nickname) async {
+    final user = _auth.currentUser;
+    if (user == null || user.uid != uid) {
+      throw const ProfileException('Please log in again to edit your profile.');
+    }
+    if (user.isAnonymous) {
+      throw const ProfileException('Create an account to edit your profile.');
+    }
+
+    final name = nickname.trim();
+    final error = validateNickname(name);
+    if (error != null) throw ProfileException(error);
+
+    final normalized = name.toLowerCase();
+    final profileRef = _db.collection('users').doc(uid);
+    final nicknames = _db.collection('nicknames');
+    return _db.runTransaction((transaction) async {
+      if (_auth.currentUser?.uid != uid ||
+          _auth.currentUser?.isAnonymous != false) {
+        throw const ProfileException(
+          'Please log in again to edit your profile.',
+        );
+      }
+      final snapshot = await transaction.get(profileRef);
+      final profile = UserProfile.fromDoc(snapshot);
+      final oldName = profile.nicknameLower;
+      if (!snapshot.exists || !profile.isComplete || oldName == null) {
+        throw const ProfileException('Please complete your profile first.');
+      }
+
+      final oldRef = nicknames.doc(oldName);
+      final oldReservation = await transaction.get(oldRef);
+      const reservationError = ProfileException(
+        'Your nickname reservation could not be verified. Contact support.',
+      );
+      if (oldReservation.data()?['uid'] != uid) throw reservationError;
+      if (name == profile.nickname) return profile;
+
+      if (normalized != oldName) {
+        final newRef = nicknames.doc(normalized);
+        final newReservation = await transaction.get(newRef);
+        if (newReservation.exists) {
+          if (newReservation.data()?['uid'] == uid) throw reservationError;
+          throw const ProfileException('This nickname is already taken.');
+        }
+        transaction.set(newRef, {'uid': uid});
+      }
+      transaction.update(profileRef, {
+        'nickname': name,
+        'nicknameLower': normalized,
+      });
+      if (normalized != oldName) transaction.delete(oldRef);
+      return UserProfile(
+        uid: profile.uid,
+        nickname: name,
+        nicknameLower: normalized,
+        totalPoints: profile.totalPoints,
+        createdAt: profile.createdAt,
+      );
+    });
   }
 }

@@ -4,6 +4,8 @@ import '../../models/player.dart';
 import '../../models/question.dart';
 import '../../providers/pass_and_play_game.dart';
 
+/// End of a pass-and-play match: the winner (or a tie), the standings with
+/// shared ranks, and every player's answer to every question.
 class ResultsView extends StatelessWidget {
   final PassAndPlayGame game;
   final VoidCallback onPlayAgain;
@@ -39,7 +41,7 @@ class ResultsView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.emoji_events, size: 72, color: Colors.amber.shade600),
+          Icon(Icons.emoji_events, size: 72, color: colors.tertiary),
           const SizedBox(height: 8),
           Text(
             _title(),
@@ -57,11 +59,11 @@ class ResultsView extends StatelessWidget {
           const SizedBox(height: 24),
           Text('Standings', style: textTheme.titleLarge),
           const SizedBox(height: 8),
-          ..._buildStandings(ranked, colors),
+          ..._buildStandings(ranked, colors, textTheme),
           const SizedBox(height: 24),
           Text('Answers', style: textTheme.titleLarge),
           const SizedBox(height: 8),
-          ..._buildAnswerReview(colors),
+          ..._buildAnswerReview(colors, textTheme),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: onPlayAgain,
@@ -79,7 +81,11 @@ class ResultsView extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildStandings(List<Player> ranked, ColorScheme colors) {
+  List<Widget> _buildStandings(
+    List<Player> ranked,
+    ColorScheme colors,
+    TextTheme textTheme,
+  ) {
     List<Widget> tiles = [];
     int rank = 0;
 
@@ -95,10 +101,12 @@ class ResultsView extends StatelessWidget {
       tiles.add(Card(
         child: ListTile(
           leading: CircleAvatar(
-            backgroundColor:
-                rank == 1 ? Colors.amber.shade600 : colors.secondaryContainer,
-            foregroundColor:
-                rank == 1 ? Colors.black : colors.onSecondaryContainer,
+            backgroundColor: rank == 1
+                ? colors.tertiaryContainer
+                : colors.secondaryContainer,
+            foregroundColor: rank == 1
+                ? colors.onTertiaryContainer
+                : colors.onSecondaryContainer,
             child: Text('$rank'),
           ),
           title: Text(player.name),
@@ -109,7 +117,7 @@ class ResultsView extends StatelessWidget {
           ),
           trailing: Text(
             '${player.score} pts',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            style: textTheme.titleMedium,
           ),
         ),
       ));
@@ -118,7 +126,7 @@ class ResultsView extends StatelessWidget {
     return tiles;
   }
 
-  List<Widget> _buildAnswerReview(ColorScheme colors) {
+  List<Widget> _buildAnswerReview(ColorScheme colors, TextTheme textTheme) {
     List<Widget> tiles = [];
 
     for (int i = 0; i < game.questions.length; i++) {
@@ -130,7 +138,7 @@ class ResultsView extends StatelessWidget {
           title: Text('${i + 1}. ${question.text}'),
           subtitle: Text(
             'Answer: ${question.correctAnswer}',
-            style: TextStyle(color: Colors.green.shade600),
+            style: textTheme.bodyMedium?.copyWith(color: colors.primary),
           ),
           children: game.players.map((player) {
             PlayerAnswer answer = player.answers[i];
@@ -138,7 +146,7 @@ class ResultsView extends StatelessWidget {
               dense: true,
               leading: Icon(
                 answer.isCorrect ? Icons.check_circle : Icons.cancel,
-                color: answer.isCorrect ? Colors.green.shade600 : colors.error,
+                color: answer.isCorrect ? colors.primary : colors.error,
               ),
               title: Text(player.name),
               subtitle: Text(answer.answer ?? 'No answer (time ran out)'),

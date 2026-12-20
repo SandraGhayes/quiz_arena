@@ -5,16 +5,49 @@ import '../../models/game_result.dart';
 import '../../models/player_stats.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/history_provider.dart';
+import '../../services/local_database.dart';
+import '../../services/local_match_history.dart';
+import '../../services/result_service.dart';
+import '../widgets/guest_notice.dart';
+import 'accuracy_charts.dart';
 
+/// Match history and statistics (accuracy charts, wins and losses, best
+/// streak, accuracy per category).
 class HistoryScreen extends StatelessWidget {
-  const HistoryScreen({super.key});
+  /// Tests pass a fake service here. The app leaves it null, so the
+  /// provider uses the real Firestore one.
+  final ResultService? service;
+
+  const HistoryScreen({super.key, this.service});
 
   @override
   Widget build(BuildContext context) {
-    String uid = context.read<AuthViewModel>().currentUser!.uid;
+    AuthViewModel auth = context.watch<AuthViewModel>();
+    if (auth.isGuest) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('History & Stats')),
+        body: const GuestNotice(
+          icon: Icons.history,
+          message: "Guest games aren't saved. Create a free account to "
+              'keep your match history and see your accuracy charts.',
+        ),
+      );
+    }
+    String uid = auth.currentUser!.uid;
+    LocalDatabase? localDatabase = Provider.of<LocalDatabase?>(
+      context,
+      listen: false,
+    );
 
     return ChangeNotifierProvider(
-      create: (context) => HistoryProvider(uid),
+      key: ValueKey(uid),
+      create: (context) => HistoryProvider(
+        uid,
+        service: service,
+        local: localDatabase == null
+            ? null
+            : LocalMatchHistory(() => localDatabase.database),
+      ),
       child: const _HistoryView(),
     );
   }
@@ -63,10 +96,29 @@ class _HistoryView extends StatelessWidget {
     if (provider.results == null || provider.stats == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    return TabBarView(
+    return Column(
       children: [
-        _HistoryList(results: provider.results!),
-        _StatsView(stats: provider.stats!),
+        if (provider.isOffline)
+          MaterialBanner(
+            leading: const Icon(Icons.cloud_off),
+            content: const Text(
+              "You're offline. Showing the games saved on this phone.",
+            ),
+            actions: [
+              TextButton(
+                onPressed: provider.load,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        Expanded(
+          child: TabBarView(
+            children: [
+              _HistoryList(results: provider.results!),
+              _StatsView(stats: provider.stats!),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -86,6 +138,9 @@ class _HistoryList extends StatelessWidget {
   }
 
   IconData _iconFor(GameResult result) {
+    if (result.waitingToUpload) {
+      return Icons.cloud_upload;
+    }
     if (!result.isChallenge) {
       return Icons.person;
     }
@@ -97,6 +152,9 @@ class _HistoryList extends StatelessWidget {
     }
     if (result.outcome == GameResult.tie) {
       return Icons.handshake;
+    }
+    if (result.outcome == GameResult.declined) {
+      return Icons.block;
     }
     return Icons.hourglass_empty;
   }
@@ -143,12 +201,9 @@ class _StatsView extends StatelessWidget {
 
   const _StatsView({required this.stats});
 
-  String _percent(double value) => '${(value * 100).round()}%';
-
   @override
   Widget build(BuildContext context) {
     TextTheme textTheme = Theme.of(context).textTheme;
-    List<String> categoryNames = stats.categories.keys.toList()..sort();
 
     return Center(
       child: ConstrainedBox(
@@ -162,11 +217,30 @@ class _StatsView extends StatelessWidget {
                 child: Column(
                   children: [
                     Text('Accuracy', style: textTheme.titleMedium),
-                    Text(
-                      _percent(stats.accuracy),
-                      style: textTheme.displayMedium,
-                    ),
+                    const SizedBox(height: 8),
+                    AccuracyDonut(stats: stats),
+                    const SizedBox(height: 8),
                     Text('${stats.correct} of ${stats.questions} correct'),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8, bottom: 12),
+                      child: Text(
+                        'Accuracy in your last '
+                        '${PlayerStats.recentGameCount} games',
+                        style: textTheme.titleMedium,
+                      ),
+                    ),
+                    RecentAccuracyChart(accuracy: stats.recentAccuracy),
                   ],
                 ),
               ),
@@ -187,18 +261,13 @@ class _StatsView extends StatelessWidget {
             const SizedBox(height: 16),
             Text('By category', style: textTheme.titleLarge),
             const SizedBox(height: 8),
-            if (categoryNames.isEmpty)
-              const Text('Play some games to see your categories.'),
-            for (String name in categoryNames)
+            if (stats.categories.isEmpty)
+              const Text('Play some games to see your categories.')
+            else
               Card(
-                child: ListTile(
-                  title: Text(name),
-                  subtitle: Text(
-                    '${stats.categories[name]!.games} games · '
-                    '${stats.categories[name]!.correct}/'
-                    '${stats.categories[name]!.questions} correct',
-                  ),
-                  trailing: Text(_percent(stats.categories[name]!.accuracy)),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: CategoryAccuracyBars(stats: stats),
                 ),
               ),
           ],

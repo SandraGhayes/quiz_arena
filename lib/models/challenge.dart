@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../services/score_calculator.dart';
+import 'game_result.dart';
 import 'question.dart';
 
+/// One player's submitted score in a challenge.
 class ChallengeScore {
   final int points;
   final int correct;
@@ -22,6 +25,8 @@ class ChallengeScore {
   }
 }
 
+/// A friend challenge as stored in challenges/{id}.
+/// Status goes pending -> accepted -> completed, or pending -> declined.
 class Challenge {
   static const String pending = 'pending';
   static const String accepted = 'accepted';
@@ -41,7 +46,12 @@ class Challenge {
   final String? winnerUid;
   final DateTime? createdAt;
 
+  /// Players who pressed Start. Someone who started but never sent a
+  /// score can't play again, even on another phone.
+  final List<String> startedBy;
+
   Challenge({
+    this.startedBy = const [],
     required this.id,
     required this.fromUid,
     required this.fromNickname,
@@ -57,8 +67,10 @@ class Challenge {
   });
 
   factory Challenge.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    Map<String, dynamic> data = doc.data() ?? {};
+    return Challenge.fromMap(doc.id, doc.data() ?? {});
+  }
 
+  factory Challenge.fromMap(String id, Map<String, dynamic> data) {
     List<Question> questions = [];
     for (var item in (data['questions'] ?? []) as List) {
       questions.add(Question.fromMap(Map<String, dynamic>.from(item as Map)));
@@ -74,7 +86,7 @@ class Challenge {
     Timestamp? created = data['createdAt'] as Timestamp?;
 
     return Challenge(
-      id: doc.id,
+      id: id,
       fromUid: (data['fromUid'] ?? '') as String,
       fromNickname: (data['fromNickname'] ?? '') as String,
       toUid: (data['toUid'] ?? '') as String,
@@ -86,7 +98,40 @@ class Challenge {
       scores: scores,
       winnerUid: data['winnerUid'] as String?,
       createdAt: created?.toDate(),
+      startedBy: List<String>.from((data['startedBy'] ?? []) as List),
     );
+  }
+
+  /// Compares two finished scores with the same rule as pass-and-play:
+  /// more points wins, then the faster total time. Returns the winner's
+  /// uid, or null for a tie.
+  static String? pickWinner(
+    String uidA,
+    ChallengeScore scoreA,
+    String uidB,
+    ChallengeScore scoreB,
+  ) {
+    int comparison = ScoreCalculator.compareResults(
+      scoreA.points,
+      scoreA.timeMs,
+      scoreB.points,
+      scoreB.timeMs,
+    );
+    if (comparison < 0) {
+      return uidA;
+    }
+    if (comparison > 0) {
+      return uidB;
+    }
+    return null;
+  }
+
+  /// The history outcome ("win", "loss" or "tie") for [uid].
+  static String outcomeFor(String uid, String? winnerUid) {
+    if (winnerUid == null) {
+      return GameResult.tie;
+    }
+    return winnerUid == uid ? GameResult.win : GameResult.loss;
   }
 
   bool get isCompleted => status == completed;
@@ -104,8 +149,21 @@ class Challenge {
 
   String nicknameOf(String uid) => uid == fromUid ? fromNickname : toNickname;
 
+  bool hasStarted(String uid) => startedBy.contains(uid);
+
+  /// True for challenges [uid] sent, false for ones they received.
+  bool isSentBy(String uid) => fromUid == uid;
+
+  /// The player pressed Start but no score ever arrived (for example the
+  /// app was closed on another phone). They have to send a forfeit.
+  bool leftUnfinished(String uid) {
+    return hasStarted(uid) && !hasSubmitted(uid) && !isCompleted && !isDeclined;
+  }
+
+  /// The sender can play straight away; the friend after accepting.
+  /// Nobody can play twice.
   bool canPlay(String uid) {
-    if (hasSubmitted(uid)) {
+    if (hasSubmitted(uid) || hasStarted(uid)) {
       return false;
     }
     if (uid == fromUid) {
@@ -116,6 +174,7 @@ class Challenge {
 
   bool canRespond(String uid) => uid == toUid && status == pending;
 
+  /// Short status line for the challenge list, from [uid]'s point of view.
   String statusText(String uid) {
     String opponent = opponentNickname(uid);
     if (isDeclined) {
@@ -132,6 +191,9 @@ class Challenge {
     }
     if (canPlay(uid)) {
       return 'Your turn to play';
+    }
+    if (leftUnfinished(uid)) {
+      return 'You left this challenge without finishing';
     }
     if (status == pending && !hasSubmitted(toUid)) {
       return 'Waiting for $opponent to accept';

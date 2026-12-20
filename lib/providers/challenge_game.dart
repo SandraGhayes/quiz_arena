@@ -1,30 +1,57 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/challenge.dart';
+import '../models/challenge_attempt.dart';
 import '../models/player.dart';
 import '../models/question.dart';
+import '../services/challenge_attempt_store.dart';
 import '../services/challenge_service.dart';
 import '../services/question_timer.dart';
 import '../services/score_calculator.dart';
 
-enum ChallengePhase { ready, playing, submitting, submitted, error }
+/// ready -> playing -> submitting -> submitted.
+/// If the upload fails because there is no internet, the game ends in
+/// savedOffline instead: the score is on the phone and is sent later.
+/// error is only used when Firestore refuses the score (for example the
+/// challenge was declined).
+enum ChallengePhase {
+  ready,
+  playing,
+  submitting,
+  submitted,
+  savedOffline,
+  error,
+}
 
+/// The view-model for one player's turn in a friend challenge.
 class ChallengeGame extends ChangeNotifier {
   static const int timeLimitSeconds = 20;
   static const Duration feedbackTime = Duration(milliseconds: 900);
+  static const Duration uploadTimeout = Duration(seconds: 10);
 
   final Challenge challenge;
   final String uid;
   final ChallengeService challengeService;
+  final ChallengeAttemptStore? attemptStore;
   final ScoreCalculator scoreCalculator;
   final Player player;
   final QuestionTimer timer = QuestionTimer(timeLimitSeconds);
+
+  /// Called when the upload has finished, worked or not.
+  final VoidCallback? onFinished;
+
+  /// Called when the game screen is closed.
+  final VoidCallback? onClosed;
 
   ChallengePhase phase = ChallengePhase.ready;
   int currentQuestionIndex = 0;
   bool answered = false;
   String? selectedAnswer;
   String? errorMessage;
+  DateTime _startedAt = DateTime.now();
+  Future<void> _lastSave = Future.value();
   bool _disposed = false;
 
   ChallengeGame({
@@ -32,6 +59,9 @@ class ChallengeGame extends ChangeNotifier {
     required this.uid,
     required String nickname,
     required this.challengeService,
+    this.attemptStore,
+    this.onFinished,
+    this.onClosed,
     ScoreCalculator? scoreCalculator,
   })  : player = Player(nickname),
         scoreCalculator = scoreCalculator ?? ScoreCalculator();
@@ -44,13 +74,20 @@ class ChallengeGame extends ChangeNotifier {
 
   int get secondsLeft => timer.secondsLeft;
 
+  /// Starts the game and saves the attempt on the phone straight away.
+  /// From now on this challenge counts as played, even if the app closes.
   void start() {
     if (phase != ChallengePhase.ready) {
       return;
     }
     phase = ChallengePhase.playing;
+    _startedAt = DateTime.now();
     _startQuestion();
     _update();
+    _queueSave();
+    challengeService.markStarted(challenge.id, uid).catchError((Object e) {
+      debugPrint('Could not mark the challenge as started: $e');
+    });
   }
 
   void _startQuestion() {
@@ -59,6 +96,7 @@ class ChallengeGame extends ChangeNotifier {
     timer.start(onTick: _update, onTimeUp: () => chooseAnswer(null));
   }
 
+  /// [answer] is null when the time ran out.
   void chooseAnswer(String? answer) {
     if (phase != ChallengePhase.playing || answered) {
       return;
@@ -71,6 +109,7 @@ class ChallengeGame extends ChangeNotifier {
     selectedAnswer = answer;
     _recordAnswer(answer, usedMs);
     _update();
+    _queueSave();
     Future.delayed(feedbackTime, _goToNextQuestion);
   }
 
@@ -115,6 +154,43 @@ class ChallengeGame extends ChangeNotifier {
     ));
   }
 
+  /// The attempt as it stands now. Questions not answered yet count as
+  /// wrong and use the full time, the same as quitting the game.
+  ChallengeAttempt buildAttempt() {
+    int unanswered = questions.length - player.answers.length;
+    return ChallengeAttempt(
+      challengeId: challenge.id,
+      uid: uid,
+      category: challenge.category,
+      difficulty: challenge.difficulty,
+      points: player.score,
+      correct: player.correctCount,
+      totalQuestions: questions.length,
+      timeMs: player.totalTimeMs + unanswered * timeLimitMs,
+      bestStreak: player.bestStreak,
+      playedAt: _startedAt,
+    );
+  }
+
+  /// Saves run one after another so an older save never overwrites a
+  /// newer one.
+  void _queueSave() {
+    ChallengeAttemptStore? store = attemptStore;
+    if (store == null) {
+      return;
+    }
+    ChallengeAttempt attempt = buildAttempt();
+    List<PlayerAnswer> answers = List.of(player.answers);
+    _lastSave = _lastSave.then((_) async {
+      try {
+        await store.save(attempt, questions, answers);
+      } catch (e) {
+        debugPrint('Could not save the challenge attempt: $e');
+      }
+    });
+  }
+
+  /// Quitting in the middle: the rest of the questions count as wrong.
   Future<void> forfeit() async {
     if (phase != ChallengePhase.playing) {
       return;
@@ -133,31 +209,69 @@ class ChallengeGame extends ChangeNotifier {
 
   Future<void> submit() async {
     if (phase == ChallengePhase.submitting ||
-        phase == ChallengePhase.submitted) {
+        phase == ChallengePhase.submitted ||
+        phase == ChallengePhase.savedOffline) {
       return;
     }
+    timer.stop();
     phase = ChallengePhase.submitting;
     errorMessage = null;
     _update();
 
+    _queueSave();
+    await _lastSave;
+    await _upload();
+  }
+
+  /// The "Try again now" button on the saved-offline screen.
+  Future<void> retryUpload() async {
+    if (phase != ChallengePhase.savedOffline) {
+      return;
+    }
+    phase = ChallengePhase.submitting;
+    _update();
+    await _upload();
+  }
+
+  Future<void> _upload() async {
+    ChallengeAttempt attempt = buildAttempt();
+    bool removeLocal = false;
     try {
-      await challengeService.submitScore(
-        challengeId: challenge.id,
-        uid: uid,
-        points: player.score,
-        correct: player.correctCount,
-        timeMs: player.totalTimeMs,
-        bestStreak: player.bestStreak,
-      );
+      await challengeService
+          .submitScore(
+            challengeId: attempt.challengeId,
+            uid: uid,
+            points: attempt.points,
+            correct: attempt.correct,
+            timeMs: attempt.timeMs,
+            bestStreak: attempt.bestStreak,
+          )
+          .timeout(uploadTimeout);
       phase = ChallengePhase.submitted;
+      removeLocal = true;
     } on ChallengeException catch (e) {
       errorMessage = e.message;
       phase = ChallengePhase.error;
+      removeLocal = true;
     } catch (e) {
-      errorMessage = 'Could not send your score. Check your connection.';
-      phase = ChallengePhase.error;
+      debugPrint('Challenge score kept on the phone: $e');
+      if (attemptStore == null) {
+        errorMessage = 'Could not send your score. Check your connection.';
+        phase = ChallengePhase.error;
+      } else {
+        phase = ChallengePhase.savedOffline;
+      }
+    }
+
+    if (removeLocal && attemptStore != null) {
+      try {
+        await attemptStore!.remove(challenge.id, uid);
+      } catch (e) {
+        debugPrint('Could not clear the saved attempt: $e');
+      }
     }
     _update();
+    onFinished?.call();
   }
 
   void _update() {
@@ -170,6 +284,7 @@ class ChallengeGame extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     timer.stop();
+    onClosed?.call();
     super.dispose();
   }
 }

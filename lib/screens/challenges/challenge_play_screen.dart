@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../providers/challenge_game.dart';
 import '../pass_and_play/question_view.dart';
 
+/// Plays one challenge with the shared QuestionView. The player gets one
+/// try: leaving in the middle sends the score so far.
 class ChallengePlayScreen extends StatelessWidget {
   const ChallengePlayScreen({super.key});
 
@@ -34,6 +36,7 @@ class ChallengePlayScreen extends StatelessWidget {
     ChallengeGame game = context.watch<ChallengeGame>();
     bool canLeave = game.phase == ChallengePhase.ready ||
         game.phase == ChallengePhase.submitted ||
+        game.phase == ChallengePhase.savedOffline ||
         game.phase == ChallengePhase.error;
 
     return PopScope(
@@ -77,6 +80,7 @@ class ChallengePlayScreen extends StatelessWidget {
           totalQuestions: game.questions.length,
           timeLimitSeconds: ChallengeGame.timeLimitSeconds,
           secondsLeft: game.secondsLeft,
+          score: game.player.score,
           answered: game.answered,
           selectedAnswer: game.selectedAnswer,
           onAnswer: game.chooseAnswer,
@@ -94,6 +98,8 @@ class ChallengePlayScreen extends StatelessWidget {
         );
       case ChallengePhase.submitted:
         return _buildSubmitted(context, game);
+      case ChallengePhase.savedOffline:
+        return _buildSavedOffline(context, game);
       case ChallengePhase.error:
         return _buildError(context, game);
     }
@@ -133,32 +139,104 @@ class ChallengePlayScreen extends StatelessWidget {
     );
   }
 
+  String _seconds(int ms) => '${(ms / 1000).toStringAsFixed(1)}s';
+
   Widget _buildSubmitted(BuildContext context, ChallengeGame game) {
     TextTheme textTheme = Theme.of(context).textTheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.check_circle, size: 72, color: Colors.green.shade600),
-            const SizedBox(height: 16),
-            Text('${game.player.score} points', style: textTheme.headlineMedium),
-            const SizedBox(height: 8),
-            Text(
-              '${game.player.correctCount} of ${game.questions.length} correct '
-              'in ${(game.player.totalTimeMs / 1000).toStringAsFixed(1)}s',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('See result'),
-            ),
-          ],
+    ColorScheme colors = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Icon(Icons.check_circle, size: 72, color: colors.primary),
+        const SizedBox(height: 16),
+        Text(
+          '${game.player.score} points',
+          textAlign: TextAlign.center,
+          style: textTheme.headlineMedium,
         ),
-      ),
+        const SizedBox(height: 8),
+        Text(
+          '${game.player.correctCount} of ${game.questions.length} correct '
+          'in ${_seconds(game.player.totalTimeMs)}',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('See result'),
+        ),
+        const SizedBox(height: 24),
+        ..._buildReview(context, game),
+      ],
     );
+  }
+
+  Widget _buildSavedOffline(BuildContext context, ChallengeGame game) {
+    TextTheme textTheme = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        const Icon(Icons.cloud_off, size: 72),
+        const SizedBox(height: 16),
+        Text(
+          '${game.player.score} points',
+          textAlign: TextAlign.center,
+          style: textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'No connection right now. Your score is saved on this phone '
+          'and will be sent automatically when you are back online.',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('OK'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: game.retryUpload,
+          child: const Text('Try again now'),
+        ),
+        const SizedBox(height: 24),
+        ..._buildReview(context, game),
+      ],
+    );
+  }
+
+  /// Each answer next to the correct one, with the time it took.
+  List<Widget> _buildReview(BuildContext context, ChallengeGame game) {
+    TextTheme textTheme = Theme.of(context).textTheme;
+    ColorScheme colors = Theme.of(context).colorScheme;
+    int count = game.player.answers.length < game.questions.length
+        ? game.player.answers.length
+        : game.questions.length;
+
+    return [
+      Text('Your answers', style: textTheme.titleLarge),
+      const SizedBox(height: 8),
+      for (int i = 0; i < count; i++)
+        Card(
+          child: ListTile(
+            leading: Icon(
+              game.player.answers[i].isCorrect
+                  ? Icons.check_circle
+                  : Icons.cancel,
+              color: game.player.answers[i].isCorrect
+                  ? colors.primary
+                  : colors.error,
+            ),
+            title: Text('${i + 1}. ${game.questions[i].text}'),
+            subtitle: Text(
+              'You: ${game.player.answers[i].answer ?? 'no answer'}\n'
+              'Correct: ${game.questions[i].correctAnswer}',
+            ),
+            isThreeLine: true,
+            trailing: Text(_seconds(game.player.answers[i].timeMs)),
+          ),
+        ),
+    ];
   }
 
   Widget _buildError(BuildContext context, ChallengeGame game) {
@@ -177,8 +255,8 @@ class ChallengePlayScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: game.submit,
-              child: const Text('Try again'),
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Back'),
             ),
           ],
         ),

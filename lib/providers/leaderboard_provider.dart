@@ -3,9 +3,10 @@ import 'package:flutter/foundation.dart';
 import '../models/leaderboard.dart';
 import '../services/leaderboard_service.dart';
 
+/// The view-model for the Leaderboards screen (all time and this week).
 class LeaderboardProvider extends ChangeNotifier {
   final String uid;
-  final LeaderboardService _service = LeaderboardService();
+  final LeaderboardService _service;
 
   Leaderboard? global;
   Leaderboard? weekly;
@@ -13,7 +14,8 @@ class LeaderboardProvider extends ChangeNotifier {
   bool hasError = false;
   bool _disposed = false;
 
-  LeaderboardProvider(this.uid) {
+  LeaderboardProvider(this.uid, {LeaderboardService? service})
+      : _service = service ?? LeaderboardService() {
     load();
   }
 

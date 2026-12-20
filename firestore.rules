@@ -32,14 +32,38 @@ service cloud.firestore {
         || get(nicknamePath(oldName)).data.uid != uid;
     }
 
-    function keepsProfileName(uid) {
-      let oldName = resource.data.get('nickname', null);
+    function canCompleteProfile(uid) {
+      let oldName = resource.data.get('nickname', '');
       let newName = request.resource.data.nicknameLower;
-      return keepsReservation(uid, resource.data.get('nicknameLower', null), newName)
-        && keepsReservation(uid, oldName is string ? oldName.lower() : null, newName)
-        && (!validProfileName(resource.data)
-          || resource.data.nicknameLower != newName
-          || resource.data.nickname == request.resource.data.nickname);
+      return !validProfileName(resource.data)
+        && keepsReservation(uid, resource.data.get('nicknameLower', ''), newName)
+        && keepsReservation(uid, oldName is string ? oldName.lower() : '', newName);
+    }
+
+    function registeredOwner(uid) {
+      return ownsProfile(uid) && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function validRename(uid, before, after) {
+      return validProfileName(before)
+        && after.diff(before).affectedKeys().hasOnly(['nickname', 'nicknameLower'])
+        && get(nicknamePath(before.nicknameLower)).data.uid == uid
+        && hasMatchingReservation(after, uid)
+        && (before.nicknameLower == after.nicknameLower
+          || (!exists(nicknamePath(after.nicknameLower))
+            && !existsAfter(nicknamePath(before.nicknameLower))));
+    }
+
+    function releasesActiveNickname(uid, name) {
+      let before = get(userPath(uid)).data;
+      let after = getAfter(userPath(uid)).data;
+      return before.nicknameLower == name
+        && after.nicknameLower != name
+        && validRename(uid, before, after);
     }
 
     function matchingProfileAfter(uid, name) {
@@ -58,7 +82,9 @@ service cloud.firestore {
       allow update: if ownsProfile(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'nicknameLower'])
         && hasMatchingReservation(request.resource.data, uid)
-        && keepsProfileName(uid);
+        && canCompleteProfile(uid);
+      allow update: if registeredOwner(uid)
+        && validRename(uid, resource.data, request.resource.data);
       allow update: if request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalPoints'])
         && request.resource.data.totalPoints >= resource.data.totalPoints;
@@ -75,6 +101,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid
         && matchingProfileAfter(request.auth.uid, nickname);
+      allow delete: if registeredOwner(resource.data.uid)
+        && releasesActiveNickname(resource.data.uid, nickname);
     }
 
     match /leaderboards/{week}/entries/{uid} {
@@ -88,14 +116,32 @@ service cloud.firestore {
         && request.resource.data.points >= resource.data.points;
     }
 
+    // Friend challenges (Member 3). The two players can only change the
+    // status, their own score, the winner and their own "started" mark.
+    // Only the invited player can accept or decline.
     match /challenges/{challengeId} {
       allow read: if request.auth != null
         && request.auth.uid in resource.data.players;
       allow create: if request.auth != null
         && request.resource.data.fromUid == request.auth.uid
-        && request.resource.data.status == 'pending';
+        && request.resource.data.status == 'pending'
+        && request.resource.data.players == [request.auth.uid, request.resource.data.toUid]
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.questions is list
+        && request.resource.data.questions.size() > 0
+        && request.resource.data.questions.size() <= 50;
       allow update: if request.auth != null
-        && request.auth.uid in resource.data.players;
+        && request.auth.uid in resource.data.players
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'scores', 'winnerUid', 'completedAt', 'startedBy'])
+        && request.resource.data.scores.diff(resource.data.scores).affectedKeys()
+          .hasOnly([request.auth.uid])
+        && request.resource.data.get('startedBy', []).toSet()
+          .difference(resource.data.get('startedBy', []).toSet())
+          .hasOnly([request.auth.uid])
+        && (request.resource.data.status == resource.data.status
+          || request.resource.data.status == 'completed'
+          || request.auth.uid == resource.data.toUid);
     }
 
     match /packs/{packId} {
