@@ -19,7 +19,10 @@ class AuthViewModel extends ChangeNotifier {
         .listen(
           (user) {
             currentUser = user;
-            profileProvider.setSession(user?.uid);
+            profileProvider.setSession(
+              user?.uid,
+              isGuest: user?.isAnonymous ?? false,
+            );
             isInitializing = false;
             hasSessionError = false;
             notifyListeners();
@@ -84,15 +87,20 @@ class AuthViewModel extends ChangeNotifier {
       profileProvider.setSession(user.uid);
       return await profileProvider.save(nickname);
     } on FirebaseAuthException catch (error) {
-      errorMessage = switch (error.code) {
-        'email-already-in-use' => 'This email is already registered.',
-        'invalid-email' => 'Please enter a valid email address.',
-        'weak-password' => 'Please choose a stronger password.',
-        'network-request-failed' => 'Please check your internet connection.',
-        'operation-not-allowed' =>
-          'Email registration is currently unavailable.',
-        _ => 'Something went wrong. Please try again.',
-      };
+      switch (error.code) {
+        case 'email-already-in-use':
+          errorMessage = 'This email is already registered.';
+        case 'invalid-email':
+          errorMessage = 'Please enter a valid email address.';
+        case 'weak-password':
+          errorMessage = 'Please choose a stronger password.';
+        case 'network-request-failed':
+          errorMessage = 'Please check your internet connection.';
+        case 'operation-not-allowed':
+          errorMessage = 'Email registration is currently unavailable.';
+        default:
+          errorMessage = 'Something went wrong. Please try again.';
+      }
       return false;
     } catch (error) {
       errorMessage = profileErrorMessage(
@@ -118,16 +126,22 @@ class AuthViewModel extends ChangeNotifier {
       await _authRepository.login(email: email, password: password);
       return true;
     } on FirebaseAuthException catch (error) {
-      errorMessage = switch (error.code) {
-        'invalid-credential' ||
-        'wrong-password' ||
-        'user-not-found' => 'Incorrect email or password.',
-        'invalid-email' => 'Please enter a valid email address.',
-        'user-disabled' => 'This account has been disabled.',
-        'network-request-failed' => 'Please check your internet connection.',
-        'too-many-requests' => 'Too many attempts. Please try again later.',
-        _ => 'Something went wrong. Please try again.',
-      };
+      switch (error.code) {
+        case 'invalid-credential':
+        case 'wrong-password':
+        case 'user-not-found':
+          errorMessage = 'Incorrect email or password.';
+        case 'invalid-email':
+          errorMessage = 'Please enter a valid email address.';
+        case 'user-disabled':
+          errorMessage = 'This account has been disabled.';
+        case 'network-request-failed':
+          errorMessage = 'Please check your internet connection.';
+        case 'too-many-requests':
+          errorMessage = 'Too many attempts. Please try again later.';
+        default:
+          errorMessage = 'Something went wrong. Please try again.';
+      }
       return false;
     } catch (_) {
       errorMessage = 'Something went wrong. Please try again.';
@@ -150,12 +164,16 @@ class AuthViewModel extends ChangeNotifier {
       await _authRepository.loginAsGuest();
       return true;
     } on FirebaseAuthException catch (error) {
-      errorMessage = switch (error.code) {
-        'operation-not-allowed' => 'Guest mode is currently unavailable.',
-        'network-request-failed' => 'Please check your internet connection.',
-        'too-many-requests' => 'Too many attempts. Please try again later.',
-        _ => defaultError,
-      };
+      switch (error.code) {
+        case 'operation-not-allowed':
+          errorMessage = 'Guest mode is currently unavailable.';
+        case 'network-request-failed':
+          errorMessage = 'Please check your internet connection.';
+        case 'too-many-requests':
+          errorMessage = 'Too many attempts. Please try again later.';
+        default:
+          errorMessage = defaultError;
+      }
       return false;
     } catch (_) {
       errorMessage = defaultError;
@@ -211,20 +229,27 @@ class AuthViewModel extends ChangeNotifier {
         return false;
       }
       currentUser = user;
+      profileProvider.setSession(user.uid);
       return await profileProvider.save(nickname);
     } on FirebaseAuthException catch (error) {
-      errorMessage = switch (error.code) {
-        'email-already-in-use' =>
-          'This email is already registered. Please use another email.',
-        'credential-already-in-use' =>
-          'This email is associated with another account.',
-        'invalid-email' => 'Please enter a valid email address.',
-        'weak-password' => 'Please choose a stronger password.',
-        'network-request-failed' => 'Please check your internet connection.',
-        'provider-already-linked' =>
-          'This sign-in method is already linked to your account.',
-        _ => defaultError,
-      };
+      switch (error.code) {
+        case 'email-already-in-use':
+          errorMessage =
+              'This email is already registered. Please use another email.';
+        case 'credential-already-in-use':
+          errorMessage = 'This email is associated with another account.';
+        case 'invalid-email':
+          errorMessage = 'Please enter a valid email address.';
+        case 'weak-password':
+          errorMessage = 'Please choose a stronger password.';
+        case 'network-request-failed':
+          errorMessage = 'Please check your internet connection.';
+        case 'provider-already-linked':
+          errorMessage =
+              'This sign-in method is already linked to your account.';
+        default:
+          errorMessage = defaultError;
+      }
       return false;
     } catch (error) {
       errorMessage = profileErrorMessage(error, defaultError);
@@ -268,12 +293,16 @@ class AuthViewModel extends ChangeNotifier {
     } on FirebaseAuthException catch (error) {
       if (error.code == 'user-not-found') return true;
 
-      errorMessage = switch (error.code) {
-        'invalid-email' => 'Please enter a valid email address.',
-        'network-request-failed' => 'Please check your internet connection.',
-        'too-many-requests' => 'Too many attempts. Please try again later.',
-        _ => 'Something went wrong. Please try again.',
-      };
+      switch (error.code) {
+        case 'invalid-email':
+          errorMessage = 'Please enter a valid email address.';
+        case 'network-request-failed':
+          errorMessage = 'Please check your internet connection.';
+        case 'too-many-requests':
+          errorMessage = 'Too many attempts. Please try again later.';
+        default:
+          errorMessage = 'Something went wrong. Please try again.';
+      }
       return false;
     } catch (_) {
       errorMessage = 'Something went wrong. Please try again.';

@@ -5,8 +5,11 @@ class SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F2FC),
+      backgroundColor: colors.surface,
       body: SafeArea(
         child: Center(
           child: Column(
@@ -14,35 +17,37 @@ class SplashScreen extends StatelessWidget {
               const Spacer(flex: 3),
               Image.asset('assets/images/quiz_arena_logo.png', width: 28),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Quiz Arena',
-                style: TextStyle(
-                  color: Color(0xFF452194),
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: colors.primary,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Think. Play. Win.',
-                style: TextStyle(color: Color(0xFF6538C2), fontSize: 12),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.primary,
+                ),
               ),
               const Spacer(flex: 3),
-              const SizedBox(
+              SizedBox(
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
-                  color: Color(0xFF6538C2),
-                  backgroundColor: Color(0xFFE0D4FF),
+                  color: colors.primary,
+                  backgroundColor: colors.primaryContainer,
                   strokeWidth: 2.5,
                   strokeCap: StrokeCap.round,
                   semanticsLabel: 'Starting Quiz Arena',
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'Loading...',
-                style: TextStyle(color: Color(0xFF59506B), fontSize: 13),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
               const Spacer(),
             ],

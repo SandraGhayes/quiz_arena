@@ -9,6 +9,26 @@ import 'sign_up.dart';
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  Future<void> _editProfile(
+    BuildContext context,
+    String nickname,
+    String email,
+  ) async {
+    final profile = context.read<ProfileProvider>();
+    profile.clearUpdateError();
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            EditProfileScreen(nickname: nickname, email: email),
+      ),
+    );
+    if (!context.mounted || updated != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Profile updated successfully.')),
+    );
+  }
+
   Future<void> _openGuestUpgrade(BuildContext context) async {
     final created = await Navigator.push<bool>(
       context,
@@ -83,6 +103,7 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthViewModel>();
     final profile = context.watch<ProfileProvider>();
+    final message = profile.errorMessage;
     final isGuest = auth.isGuest;
     final isLoading = auth.isLoading;
     final email = auth.currentUser?.email ?? '';
@@ -128,7 +149,7 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   if (profile.isLoading)
                     const Center(child: CircularProgressIndicator()),
-                  if (profile.errorMessage case final message?) ...[
+                  if (message != null) ...[
                     Text(message, textAlign: TextAlign.center),
                     TextButton(
                       onPressed: profile.refresh,
@@ -142,19 +163,12 @@ class ProfileScreen extends StatelessWidget {
                           : () => _openGuestUpgrade(context),
                       child: const Text('Create Account'),
                     )
-                  else
+                  else if (auth.currentUser != null &&
+                      profile.profile?.isComplete == true)
                     FilledButton(
-                      onPressed: () {
-                        Navigator.push<void>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => EditProfileScreen(
-                              nickname: nickname,
-                              email: email,
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: isLoading
+                          ? null
+                          : () => _editProfile(context, nickname, email),
                       child: const Text('Edit Profile'),
                     ),
                   OutlinedButton(
