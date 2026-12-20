@@ -26,14 +26,11 @@ class HomeProvider extends ChangeNotifier {
 
   HomeProvider({
     required this.uid,
-    required PlayHistorySource history,
-    required DailyChallengeStore dailyStore,
-    required Future<List<TriviaCategory>> Function() loadCategories,
+    required this._history,
+    required this._dailyStore,
+    required this._loadCategories,
     DateTime Function()? clock,
-  }) : _history = history,
-       _dailyStore = dailyStore,
-       _loadCategories = loadCategories,
-       _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? DateTime.now;
 
   /// Reads everything again. Call it when the screen opens, when the player
   /// comes back from a game, and when a new day has started. A part that
