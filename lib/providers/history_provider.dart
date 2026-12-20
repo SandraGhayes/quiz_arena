@@ -12,8 +12,9 @@ import '../services/result_service.dart';
 /// back to every game stored on this phone.
 class HistoryProvider extends ChangeNotifier {
   final String uid;
-  final ResultService _service;
+  final ResultService? _service;
   final LocalMatchHistory? _local;
+  final bool isGuest;
 
   List<GameResult>? results;
   PlayerStats? stats;
@@ -28,7 +29,8 @@ class HistoryProvider extends ChangeNotifier {
     this.uid, {
     ResultService? service,
     this._local,
-  }) : _service = service ?? ResultService() {
+    this.isGuest = false,
+  }) : _service = isGuest ? null : service ?? ResultService() {
     load();
   }
 
@@ -39,24 +41,28 @@ class HistoryProvider extends ChangeNotifier {
     _update();
 
     List<GameResult> online = [];
-    try {
-      online = await _service.getMyResults(uid);
-    } catch (e) {
-      debugPrint('Could not load history from Firestore: $e');
-      isOffline = true;
+    final service = _service;
+    if (service != null) {
+      try {
+        online = await service.getMyResults(uid);
+      } catch (e) {
+        debugPrint('Could not load history from Firestore: $e');
+        isOffline = true;
+      }
     }
 
     List<GameResult> saved = [];
     LocalMatchHistory? local = _local;
     if (local != null) {
       try {
-        saved = await local.matches(uid, onlyWaiting: !isOffline);
+        saved = await local.matches(uid, onlyWaiting: !isGuest && !isOffline);
       } catch (e) {
         debugPrint('Could not read games saved on the phone: $e');
+        hasError = isGuest;
       }
     }
 
-    if (isOffline && saved.isEmpty) {
+    if (hasError || (isOffline && saved.isEmpty)) {
       hasError = true;
     } else {
       results = merge(online, saved);

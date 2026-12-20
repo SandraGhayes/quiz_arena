@@ -482,6 +482,13 @@ void main() {
       expect(summary.totalQuestions, 3);
       expect(summary.timeMs, game.player.totalTimeMs);
       expect(summary.bestStreak, 2);
+      expect(summary.questions, game.questions);
+      expect(summary.answers.map((a) => a.answer), [
+        'right',
+        'right',
+        'wrong1',
+      ]);
+      expect(summary.answers.map((a) => a.isCorrect), [true, true, false]);
       await _end(tester, game);
     });
 
