@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/leaderboard_provider.dart';
 import '../../services/leaderboard_service.dart';
 import '../user_account/sign_up.dart';
+import '../../theme/app_spacing.dart';
 
 /// All-time and weekly rankings, top 50, with the player's own rank always
 /// shown at the top. Pull down to refresh.
@@ -50,19 +51,19 @@ class _LeaderboardView extends StatelessWidget {
             ],
           ),
         ),
-        body: _buildBody(provider),
+        body: _buildBody(context, provider),
       ),
     );
   }
 
-  Widget _buildBody(LeaderboardProvider provider) {
+  Widget _buildBody(BuildContext context, LeaderboardProvider provider) {
     if (provider.hasError) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('Could not load the leaderboard.'),
-            const SizedBox(height: 8),
+            SizedBox(height: context.spacing.sm),
             TextButton(
               onPressed: provider.load,
               child: const Text('Try again'),
@@ -118,14 +119,14 @@ class _LeaderboardTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
+        constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
         child: Column(
           children: [
             _buildMyRank(context),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: onRefresh,
-                child: _buildList(),
+                child: _buildList(context),
               ),
             ),
           ],
@@ -137,7 +138,7 @@ class _LeaderboardTab extends StatelessWidget {
   Widget _buildMyRank(BuildContext context) {
     if (isGuest) {
       return Card(
-        margin: const EdgeInsets.all(16),
+        margin: EdgeInsets.all(context.spacing.lg),
         color: Theme.of(context).colorScheme.primaryContainer,
         child: ListTile(
           leading: const Icon(Icons.person_outline),
@@ -163,7 +164,7 @@ class _LeaderboardTab extends StatelessWidget {
         : 'Your rank: #${leaderboard.myRank}';
 
     return Card(
-      margin: const EdgeInsets.all(16),
+      margin: EdgeInsets.all(context.spacing.lg),
       color: Theme.of(context).colorScheme.primaryContainer,
       child: ListTile(
         leading: const Icon(Icons.person),
@@ -177,14 +178,16 @@ class _LeaderboardTab extends StatelessWidget {
     );
   }
 
-  Widget _buildList() {
+  Widget _buildList(BuildContext context) {
     List<LeaderboardEntry> entries = leaderboard.entries;
     if (entries.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        children: const [
-          SizedBox(height: 48),
-          Center(child: Text('No scores yet. Play a solo game or a challenge!')),
+        children: [
+          SizedBox(height: context.spacing.xxl * 1.5),
+          const Center(
+            child: Text('No scores yet. Play a solo game or a challenge!'),
+          ),
         ],
       );
     }
@@ -195,7 +198,7 @@ class _LeaderboardTab extends StatelessWidget {
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: EdgeInsets.fromLTRB(context.spacing.lg, 0, context.spacing.lg, context.spacing.lg),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         TextTheme textTheme = Theme.of(context).textTheme;
