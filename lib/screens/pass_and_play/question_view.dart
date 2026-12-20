@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../models/question.dart';
+import '../voice/answer_label.dart';
+import '../voice/voice_bar.dart';
 
 /// One question for pass-and-play and friend challenges.
 ///
@@ -126,7 +128,14 @@ class QuestionView extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
+          VoiceBar(
+            question: question,
+            answers: question.answers,
+            answered: answered,
+            onAnswer: onAnswer,
+          ),
+          const SizedBox(height: 12),
           IgnorePointer(ignoring: answered, child: _buildAnswers(context)),
           const SizedBox(height: 12),
           if (answered)
@@ -150,13 +159,13 @@ class QuestionView extends StatelessWidget {
         MediaQuery.sizeOf(context).width >= 600;
 
     List<Widget> buttons = [
-      for (String answer in question.answers)
+      for (int i = 0; i < question.answers.length; i++)
         FilledButton.tonal(
-          style: _answerStyle(colors, answer),
-          onPressed: () => onAnswer(answer),
+          style: _answerStyle(colors, question.answers[i]),
+          onPressed: () => onAnswer(question.answers[i]),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Text(answer, textAlign: TextAlign.center),
+            child: AnswerLabel(index: i, answer: question.answers[i]),
           ),
         ),
     ];

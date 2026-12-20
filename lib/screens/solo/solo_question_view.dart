@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../providers/solo_game.dart';
+import '../voice/answer_label.dart';
+import '../voice/voice_bar.dart';
 
 /// One solo question. Only shows what SoloGame holds and calls its
 /// methods, so rotating the screen never loses the game state.
@@ -26,6 +28,11 @@ class SoloQuestionView extends StatelessWidget {
     }
     return 'Wrong, the answer was ${game.currentQuestion.correctAnswer}';
   }
+
+  /// The answers on screen: a 50/50 hides two of them.
+  List<String> get _visibleAnswers => game.currentQuestion.answers
+      .where((answer) => !game.hiddenAnswers.contains(answer))
+      .toList();
 
   bool get _wasCorrect => game.currentQuestion.isCorrect(game.selectedAnswer);
 
@@ -128,7 +135,16 @@ class SoloQuestionView extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
+          VoiceBar(
+            // A new bar for every question reads it, and stops the old one.
+            key: ValueKey('voice-${game.currentQuestionIndex}'),
+            question: question,
+            answers: _visibleAnswers,
+            answered: game.answered,
+            onAnswer: game.chooseAnswer,
+          ),
+          const SizedBox(height: 12),
           IgnorePointer(ignoring: game.answered, child: _buildAnswers(context)),
           const SizedBox(height: 12),
           // The lifelines can't be used after answering, so the result
@@ -178,24 +194,22 @@ class SoloQuestionView extends StatelessWidget {
   /// One column on phones; a 2x2 grid in landscape or on wide screens.
   Widget _buildAnswers(BuildContext context) {
     ColorScheme colors = Theme.of(context).colorScheme;
-    List<String> answers = game.currentQuestion.answers
-        .where((answer) => !game.hiddenAnswers.contains(answer))
-        .toList();
+    List<String> answers = _visibleAnswers;
     bool useGrid =
         MediaQuery.orientationOf(context) == Orientation.landscape ||
         MediaQuery.sizeOf(context).width >= 600;
 
     List<Widget> buttons = [
-      for (String answer in answers)
+      for (int i = 0; i < answers.length; i++)
         FilledButton.tonalIcon(
-          style: _answerStyle(colors, answer),
-          onPressed: game.answered && !_isHighlighted(answer)
+          style: _answerStyle(colors, answers[i]),
+          onPressed: game.answered && !_isHighlighted(answers[i])
               ? null
-              : () => game.chooseAnswer(answer),
-          icon: _answerIcon(answer),
+              : () => game.chooseAnswer(answers[i]),
+          icon: _answerIcon(answers[i]),
           label: Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Text(answer, textAlign: TextAlign.center),
+            child: AnswerLabel(index: i, answer: answers[i]),
           ),
         ),
     ];
