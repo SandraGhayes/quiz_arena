@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/player_stats.dart';
+import '../../theme/app_spacing.dart';
 
 String _percent(double value) => '${(value * 100).round()}%';
 
@@ -69,7 +70,7 @@ class RecentAccuracyChart extends StatelessWidget {
 
     if (accuracy.length < 2) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24),
+        padding: EdgeInsets.symmetric(vertical: context.spacing.xl),
         child: Text(
           'Play at least 2 games to see your accuracy over time.',
           textAlign: TextAlign.center,
@@ -157,7 +158,7 @@ class CategoryAccuracyBars extends StatelessWidget {
       children: [
         for (String name in stats.categoriesByAccuracy)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: EdgeInsets.symmetric(vertical: context.spacing.sm),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -176,15 +177,15 @@ class CategoryAccuracyBars extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: context.spacing.sm),
                 LinearProgressIndicator(
                   value: stats.categories[name]!.accuracy,
                   minHeight: 10,
-                  borderRadius: BorderRadius.circular(5),
+                  borderRadius: BorderRadius.circular(context.spacing.xs),
                   color: colors.primary,
                   backgroundColor: colors.surfaceContainerHighest,
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: context.spacing.xs),
                 Text(
                   '${stats.categories[name]!.games} games · '
                   '${stats.categories[name]!.correct}/'
