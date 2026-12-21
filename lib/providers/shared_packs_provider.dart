@@ -5,11 +5,17 @@ import '../services/pack_repository.dart';
 import '../services/pack_sharing.dart';
 
 class SharedPacksProvider extends ChangeNotifier {
-  SharedPacksProvider(this._sharing, this._repository, {this._uid});
+  SharedPacksProvider(
+    this._sharing,
+    this._repository, {
+    this._uid,
+    this._ownerUid,
+  });
 
   final PackSharing _sharing;
   final PackRepository _repository;
   final String? _uid;
+  final String? _ownerUid;
 
   List<QuestionPack> packs = [];
   Set<String> downloadedIds = {};
@@ -28,13 +34,16 @@ class SharedPacksProvider extends ChangeNotifier {
     _notify();
     try {
       packs = await _sharing.browse(uid: _uid);
-      List<QuestionPack> local = await _repository.listPacks();
+      List<QuestionPack> local = await _repository.listPacks(
+        ownerUid: _ownerUid,
+      );
       downloadedIds = {
         for (QuestionPack pack in local)
-          if (pack.isDownloaded) pack.id,
+          if (pack.isDownloaded) pack.sharedId,
       };
     } catch (e) {
-      error = 'Could not load shared packs. Check your connection and try again.';
+      error =
+          'Could not load shared packs. Check your connection and try again.';
     }
     isLoading = false;
     _notify();
@@ -45,7 +54,7 @@ class SharedPacksProvider extends ChangeNotifier {
     busyPackIds = {...busyPackIds, pack.id};
     _notify();
     try {
-      await _sharing.download(pack);
+      await _sharing.download(pack, ownerUid: _ownerUid);
       downloadedIds = {...downloadedIds, pack.id};
       return again
           ? 'Updated "${pack.title}" on this phone.'

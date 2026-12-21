@@ -38,6 +38,7 @@ class PackRepository {
     required List<PackQuestion> questions,
     String? authorUid,
     String? authorNickname,
+    String? ownerUid,
   }) async {
     DateTime now = _now();
     QuestionPack pack = _clean(
@@ -56,7 +57,7 @@ class PackRepository {
 
     Database db = await _database();
     await db.transaction((txn) async {
-      await txn.insert(packsTable, _packRow(pack));
+      await txn.insert(packsTable, {..._packRow(pack), 'owner_uid': ownerUid});
       await _insertQuestions(txn, pack);
     });
     return pack;
@@ -82,7 +83,9 @@ class PackRepository {
         whereArgs: [updated.id],
       );
       if (changed == 0) {
-        throw StateError('Pack ${updated.id} does not exist or cannot be edited.');
+        throw StateError(
+          'Pack ${updated.id} does not exist or cannot be edited.',
+        );
       }
       await txn.delete(
         questionsTable,
@@ -119,7 +122,12 @@ class PackRepository {
     }
   }
 
-  Future<QuestionPack> saveDownloadedPack(QuestionPack shared) async {
+  /// Saves a copy of a shared pack for [ownerUid]. Another account on this
+  /// phone may already have the same pack, so the copy then gets its own id.
+  Future<QuestionPack> saveDownloadedPack(
+    QuestionPack shared, {
+    String? ownerUid,
+  }) async {
     QuestionPack pack = _clean(
       QuestionPack(
         id: shared.id,
@@ -138,20 +146,45 @@ class PackRepository {
 
     Database db = await _database();
     await db.transaction((txn) async {
-      List<Map<String, Object?>> existing = await txn.query(
-        packsTable,
-        columns: ['is_downloaded'],
-        where: 'id = ?',
-        whereArgs: [pack.id],
-      );
-      if (existing.isNotEmpty && existing.single['is_downloaded'] == 0) {
-        throw StateError('This pack is already on this phone as your own pack.');
-      }
-      await txn.delete(packsTable, where: 'id = ?', whereArgs: [pack.id]);
-      await txn.insert(packsTable, _packRow(pack));
+      String id = await _downloadId(txn, pack.id, ownerUid);
+      pack = pack.withId(id);
+      await txn.delete(packsTable, where: 'id = ?', whereArgs: [id]);
+      await txn.insert(packsTable, {..._packRow(pack), 'owner_uid': ownerUid});
       await _insertQuestions(txn, pack);
     });
     return pack;
+  }
+
+  Future<String> _downloadId(
+    Transaction txn,
+    String sharedId,
+    String? ownerUid,
+  ) async {
+    Future<Map<String, Object?>?> row(String id) async {
+      List<Map<String, Object?>> rows = await txn.query(
+        packsTable,
+        columns: ['is_downloaded', 'owner_uid'],
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      return rows.isEmpty ? null : rows.single;
+    }
+
+    String copyId = '$sharedId@$ownerUid';
+    if (ownerUid != null && await row(copyId) != null) {
+      return copyId;
+    }
+    Map<String, Object?>? existing = await row(sharedId);
+    if (existing == null) {
+      return sharedId;
+    }
+    if (existing['owner_uid'] != ownerUid) {
+      return copyId;
+    }
+    if (existing['is_downloaded'] == 0) {
+      throw StateError('This pack is already on this phone as your own pack.');
+    }
+    return sharedId;
   }
 
   Future<void> deletePack(String id) async {
@@ -178,10 +211,19 @@ class PackRepository {
     return _toPack(packRows.single, questionRows.map(_toQuestion).toList());
   }
 
-  Future<List<QuestionPack>> listPacks() async {
+  /// The packs of one account (or guest) on this phone.
+  Future<List<QuestionPack>> listPacks({String? ownerUid}) async {
     Database db = await _database();
+    if (ownerUid != null) {
+      // Packs saved before packs had an owner.
+      await db.update(packsTable, {
+        'owner_uid': ownerUid,
+      }, where: 'owner_uid IS NULL');
+    }
     List<Map<String, Object?>> packRows = await db.query(
       packsTable,
+      where: ownerUid == null ? 'owner_uid IS NULL' : 'owner_uid = ?',
+      whereArgs: ownerUid == null ? null : [ownerUid],
       orderBy: 'updated_at DESC',
     );
     List<Map<String, Object?>> questionRows = await db.query(

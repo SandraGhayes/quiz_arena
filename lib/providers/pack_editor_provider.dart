@@ -8,6 +8,7 @@ class PackEditorProvider extends ChangeNotifier {
     this._repository, {
     QuestionPack? pack,
     this._authorUid,
+    this._ownerUid,
   }) : _original = pack,
        title = pack?.title ?? '',
        description = pack?.description ?? '',
@@ -16,6 +17,7 @@ class PackEditorProvider extends ChangeNotifier {
   final PackRepository _repository;
   final QuestionPack? _original;
   final String? _authorUid;
+  final String? _ownerUid;
 
   String title;
   String description;
@@ -79,6 +81,7 @@ class PackEditorProvider extends ChangeNotifier {
               description: description,
               questions: questions,
               authorUid: _authorUid,
+              ownerUid: _ownerUid,
             )
           : await _repository.updatePack(
               original.copyWith(

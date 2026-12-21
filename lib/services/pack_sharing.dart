@@ -66,7 +66,7 @@ class PackSharing {
         .toList();
   }
 
-  Future<QuestionPack> download(QuestionPack pack) {
-    return _packs.saveDownloadedPack(pack);
+  Future<QuestionPack> download(QuestionPack pack, {String? ownerUid}) {
+    return _packs.saveDownloadedPack(pack, ownerUid: ownerUid);
   }
 }

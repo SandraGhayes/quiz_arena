@@ -4,7 +4,7 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 
 class LocalDatabase {
   static const String fileName = 'quiz_arena.db';
-  static const int version = 1;
+  static const int version = 2;
 
   final Future<String> Function() _password;
   Future<Database>? _database;
@@ -45,6 +45,7 @@ class LocalDatabase {
       version: version,
       onConfigure: configure,
       onCreate: createTables,
+      onUpgrade: upgradeTables,
     );
   }
 
@@ -72,6 +73,27 @@ class LocalDatabase {
     }
     await batch.commit(noResult: true);
   }
+
+  /// Version 2 gives every saved pack an owner, so accounts that share a
+  /// phone no longer see each other's packs.
+  static Future<void> upgradeTables(Database db, int from, int to) async {
+    if (from < 2) {
+      await db.execute('ALTER TABLE question_packs ADD COLUMN owner_uid TEXT');
+      // A shared pack of your own already says who made it. The others are
+      // taken by the next account that opens its packs.
+      await db.execute(
+        'UPDATE question_packs SET owner_uid = author_uid '
+        'WHERE is_downloaded = 0',
+      );
+      await db.execute('DROP INDEX IF EXISTS idx_question_packs_updated_at');
+      await db.execute(_packOwnerIndex);
+    }
+  }
+
+  static const String _packOwnerIndex = """
+    CREATE INDEX idx_question_packs_owner
+      ON question_packs (owner_uid, updated_at)
+    """;
 
   static const List<String> _createStatements = [
     """
@@ -114,13 +136,11 @@ class LocalDatabase {
       is_shared INTEGER NOT NULL DEFAULT 0,
       is_downloaded INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL
+      updated_at INTEGER NOT NULL,
+      owner_uid TEXT
     )
     """,
-    """
-    CREATE INDEX idx_question_packs_updated_at
-      ON question_packs (updated_at)
-    """,
+    _packOwnerIndex,
     """
     CREATE TABLE pack_questions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
