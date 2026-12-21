@@ -6,6 +6,7 @@ import '../../providers/shared_packs_provider.dart';
 import '../../services/pack_repository.dart';
 import '../../services/pack_sharing.dart';
 import 'pack_list_screen.dart';
+import '../../theme/app_spacing.dart';
 
 class SharedPacksScreen extends StatelessWidget {
   const SharedPacksScreen({super.key});
@@ -52,7 +53,7 @@ class _SharedPacksView extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
             child: _buildBody(context, shared),
           ),
         ),
@@ -69,12 +70,12 @@ class _SharedPacksView extends StatelessWidget {
     if (shared.error != null && shared.packs.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(context.spacing.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(shared.error!, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
+              SizedBox(height: context.spacing.md),
               OutlinedButton(
                 onPressed: shared.load,
                 child: const Text('Try again'),
@@ -87,7 +88,7 @@ class _SharedPacksView extends StatelessWidget {
     if (shared.packs.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(context.spacing.xl),
           child: Text(
             'No other players have shared packs yet.',
             textAlign: TextAlign.center,
@@ -100,7 +101,7 @@ class _SharedPacksView extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: shared.load,
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(context.spacing.lg),
         itemCount: shared.packs.length,
         itemBuilder: (context, index) {
           QuestionPack pack = shared.packs[index];

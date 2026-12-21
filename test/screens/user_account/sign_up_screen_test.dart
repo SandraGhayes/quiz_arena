@@ -30,7 +30,7 @@ void main() {
     sessions.add(guest);
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
 
     final createAccount = find.widgetWithText(FilledButton, 'Create Account');
@@ -156,7 +156,7 @@ void main() {
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
 
     expect(repository.registerCalls, 1);

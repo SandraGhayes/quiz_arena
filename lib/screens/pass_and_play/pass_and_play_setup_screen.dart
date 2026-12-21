@@ -7,7 +7,9 @@ import '../../services/api_question_source.dart';
 import '../../services/question_source.dart';
 import '../../utils/validators.dart';
 import '../widgets/category_field.dart';
+import '../widgets/difficulty_selector.dart';
 import 'pass_and_play_game_screen.dart';
+import '../../theme/app_spacing.dart';
 
 /// Game setup for pass-and-play: 2-4 player names, category, difficulty
 /// and 5-50 questions.
@@ -42,16 +44,16 @@ class _SetupForm extends StatefulWidget {
 class _SetupFormState extends State<_SetupForm> {
   static const int maxPlayers = 4;
   static const int maxNameLength = 15;
-  static const String _any = 'any';
-  static const List<String> _difficulties = [_any, 'easy', 'medium', 'hard'];
+  static const String _any = DifficultySelector.any;
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final List<TextEditingController> _nameControllers = List.generate(
     maxPlayers,
     (index) => TextEditingController(text: 'Player ${index + 1}'),
   );
-  final TextEditingController _countController =
-      TextEditingController(text: '10');
+  final TextEditingController _countController = TextEditingController(
+    text: '10',
+  );
 
   int _playerCount = 2;
   String? _category;
@@ -65,9 +67,6 @@ class _SetupFormState extends State<_SetupForm> {
     _countController.dispose();
     super.dispose();
   }
-
-  String _label(String difficulty) =>
-      difficulty[0].toUpperCase() + difficulty.substring(1);
 
   /// Names are required and must be different, ignoring upper/lower case.
   String? _validateName(String? value, int index) {
@@ -123,14 +122,14 @@ class _SetupFormState extends State<_SetupForm> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: context.spacing.contentWidth),
             child: Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(context.spacing.lg),
                 children: [
                   Text('Number of players', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   SegmentedButton<int>(
                     segments: const [
                       ButtonSegment(value: 2, label: Text('2')),
@@ -144,12 +143,12 @@ class _SetupFormState extends State<_SetupForm> {
                       });
                     },
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text('Player names', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   for (int i = 0; i < _playerCount; i++)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: EdgeInsets.only(bottom: context.spacing.sm),
                       child: TextFormField(
                         controller: _nameControllers[i],
                         maxLength: maxNameLength,
@@ -163,35 +162,28 @@ class _SetupFormState extends State<_SetupForm> {
                       ),
                     ),
                   if (widget.showCategories) ...[
-                    const SizedBox(height: 16),
+                    SizedBox(height: context.spacing.lg),
                     Text('Category', style: textTheme.titleMedium),
-                    const SizedBox(height: 8),
+                    SizedBox(height: context.spacing.sm),
                     CategoryField(
                       value: _category,
                       onChanged: (value) => setState(() => _category = value),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text('Difficulty', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  SegmentedButton<String>(
-                    segments: [
-                      for (String difficulty in _difficulties)
-                        ButtonSegment(
-                          value: difficulty,
-                          label: Text(_label(difficulty)),
-                        ),
-                    ],
-                    selected: {_difficulty},
-                    onSelectionChanged: (selection) {
+                  SizedBox(height: context.spacing.sm),
+                  DifficultySelector(
+                    value: _difficulty,
+                    onChanged: (difficulty) {
                       setState(() {
-                        _difficulty = selection.first;
+                        _difficulty = difficulty;
                       });
                     },
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text('Number of questions', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   TextFormField(
                     controller: _countController,
                     keyboardType: TextInputType.number,
@@ -203,14 +195,14 @@ class _SetupFormState extends State<_SetupForm> {
                     ),
                     validator: validateQuestionCount,
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   Text(
                     'Everyone answers the same questions on their own turn. '
                     'If two players have the same score, the one with the '
                     'faster total time wins.',
                     style: textTheme.bodyMedium,
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   FilledButton.icon(
                     onPressed: _startGame,
                     icon: const Icon(Icons.play_arrow),

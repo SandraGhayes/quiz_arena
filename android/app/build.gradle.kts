@@ -9,12 +9,16 @@ plugins {
 
 android {
     namespace = "com.quizarena.quiz_arena"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications needs compileSdk 37 at least.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Scheduled notifications use Java time classes that old Android
+        // versions do not have; desugaring adds them.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -49,4 +53,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
