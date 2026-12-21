@@ -320,6 +320,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             : () => _editProfile(context, nickname, email),
                         child: const Text('Edit Profile'),
                       ),
+                    SizedBox(height: context.spacing.md),
                     OutlinedButton(
                       onPressed: isLoading
                           ? null
