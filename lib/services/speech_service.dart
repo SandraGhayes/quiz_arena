@@ -25,10 +25,21 @@ abstract class SpeechService {
 class SpeechToTextService implements SpeechService {
   static const String localeId = 'en_US';
 
-  final stt.SpeechToText _speech = stt.SpeechToText();
+  /// How long to wait for the first words. A single letter ("B") only
+  /// arrives a moment after it was said, so this has to be generous.
+  static const Duration firstWordsWait = Duration(seconds: 7);
+
+  /// How long a silence ends the answer once some words were heard.
+  static const Duration pauseAfterWords = Duration(seconds: 2);
+
+  final stt.SpeechToText _speech;
   Future<bool>? _initializing;
   Completer<String?>? _pending;
   String _lastWords = '';
+
+  /// Tests pass a fake recogniser.
+  SpeechToTextService({stt.SpeechToText? speech})
+    : _speech = speech ?? stt.SpeechToText();
 
   @override
   Future<bool> initialize() {
@@ -45,11 +56,13 @@ class SpeechToTextService implements SpeechService {
     _finish(null);
   }
 
-  /// "done" means the recogniser stopped. If the final result did not
-  /// arrive, the last partial words are the best we have.
+  /// "done" means the microphone closed. The last partial words are used if
+  /// there are any. If not, the result (or an error) can still be on its
+  /// way, so listenOnce goes on waiting for it.
   void _onStatus(String status) {
-    if (status == 'done' || status == 'notListening') {
-      _finish(_lastWords.isEmpty ? null : _lastWords);
+    bool closed = status == 'done' || status == 'notListening';
+    if (closed && _lastWords.isNotEmpty) {
+      _finish(_lastWords);
     }
   }
 
@@ -64,6 +77,8 @@ class SpeechToTextService implements SpeechService {
     _lastWords = result.recognizedWords;
     if (result.finalResult) {
       _finish(result.recognizedWords.isEmpty ? null : result.recognizedWords);
+    } else if (_lastWords.isNotEmpty && _speech.isListening) {
+      _speech.changePauseFor(pauseAfterWords);
     }
   }
 
@@ -85,13 +100,15 @@ class SpeechToTextService implements SpeechService {
       await _speech.listen(
         onResult: _onResult,
         listenOptions: stt.SpeechListenOptions(
-          listenFor: const Duration(seconds: 10),
-          pauseFor: const Duration(seconds: 3),
+          pauseFor: firstWordsWait,
           localeId: localeId,
           partialResults: true,
         ),
       );
-      return await done.future.timeout(timeout, onTimeout: () => null);
+      return await done.future.timeout(
+        timeout,
+        onTimeout: () => _lastWords.isEmpty ? null : _lastWords,
+      );
     } catch (error) {
       debugPrint('Could not listen: $error');
       return null;

@@ -58,6 +58,7 @@ notification appearing while the app is closed. See "Manual checks" at the end.
 | M5-U21 | `test/services/voice_command_parser_test.dart` | `VoiceCommandParser` | Each command phrase is understood ("solo", "pass and play", "daily challenge", "settings", "dark mode", ...), ignoring case; part of a word does not match; two different requests at once give null |
 | M5-U22 | `test/providers/voice_provider_test.dart` | Read aloud | The question and every answer with its letter; reads only when "read aloud" is on, except from the speaker button; uses the speech rate; a new question replaces the old reading; says so when the phone has no voice |
 | M5-U23 | same | Answer by voice | Position or text gives the answer; reading stops before listening; "heard nothing", "not an answer" and "no microphone permission" give their own messages; a second press does nothing; `stop` ends reading or listening; no notification after dispose |
+| M5-U24 | `test/services/speech_service_test.dart` | `SpeechToTextService` | A letter that arrives after the microphone closed is kept; long wait for the first words, short pause after them; partial words used when the microphone closes; an error or a time-out with nothing heard gives null |
 
 ## Unit tests: notifications
 
