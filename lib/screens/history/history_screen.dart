@@ -18,7 +18,10 @@ class HistoryScreen extends StatelessWidget {
   /// provider uses the real Firestore one.
   final ResultService? service;
 
-  const HistoryScreen({super.key, this.service});
+  /// Sent when the player comes back to this tab.
+  final Listenable? reload;
+
+  const HistoryScreen({super.key, this.service, this.reload});
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +39,7 @@ class HistoryScreen extends StatelessWidget {
         uid,
         isGuest: isGuest,
         service: service,
+        reloadOn: reload,
         local: localDatabase == null
             ? null
             : LocalMatchHistory(() => localDatabase.database),
@@ -257,12 +261,20 @@ class _StatsView extends StatelessWidget {
               SizedBox(height: context.spacing.sm),
               Card(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(context.spacing.sm, context.spacing.lg, context.spacing.lg, context.spacing.sm),
+                  padding: EdgeInsets.fromLTRB(
+                    context.spacing.sm,
+                    context.spacing.lg,
+                    context.spacing.lg,
+                    context.spacing.sm,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
-                        padding: EdgeInsets.only(left: context.spacing.sm, bottom: context.spacing.md),
+                        padding: EdgeInsets.only(
+                          left: context.spacing.sm,
+                          bottom: context.spacing.md,
+                        ),
                         child: Text(
                           'Accuracy in your last '
                           '${PlayerStats.recentGameCount} games',
