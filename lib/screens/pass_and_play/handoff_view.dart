@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_spacing.dart';
+
 /// "Pass the phone to ..." screen shown between two players' turns, so
 /// nobody sees the next player's questions early.
 class HandoffView extends StatelessWidget {
@@ -27,33 +29,32 @@ class HandoffView extends StatelessWidget {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(context.spacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.phone_android, size: 72, color: colors.primary),
-            const SizedBox(height: 16),
-            Text('Player $turnNumber of $totalPlayers',
-                style: textTheme.titleMedium),
-            const SizedBox(height: 8),
+            SizedBox(height: context.spacing.lg),
+            Text(
+              'Player $turnNumber of $totalPlayers',
+              style: textTheme.titleMedium,
+            ),
+            SizedBox(height: context.spacing.sm),
             Text('Pass the phone to', style: textTheme.titleLarge),
-            const SizedBox(height: 8),
+            SizedBox(height: context.spacing.sm),
             Text(
               playerName,
               textAlign: TextAlign.center,
-              style: textTheme.displaySmall?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.bold,
-              ),
+              style: textTheme.displaySmall?.copyWith(color: colors.primary),
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: context.spacing.xl),
             Text(
               '$questionCount questions, $timeLimitSeconds seconds each.\n'
               'Everyone else: no peeking!',
               textAlign: TextAlign.center,
               style: textTheme.bodyLarge,
             ),
-            const SizedBox(height: 32),
+            SizedBox(height: context.spacing.xxl),
             FilledButton.icon(
               onPressed: onReady,
               icon: const Icon(Icons.play_arrow),

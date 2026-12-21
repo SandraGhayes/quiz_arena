@@ -5,6 +5,7 @@ import '../../providers/auth_provider.dart';
 import '../../utils/validators.dart';
 import 'forget_password.dart';
 import 'sign_up.dart';
+import '../../theme/app_spacing.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -57,10 +58,10 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: BoxConstraints(maxWidth: context.spacing.formWidth),
             child: SingleChildScrollView(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.all(context.spacing.xl),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -73,13 +74,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           semanticLabel: 'Quiz Arena logo',
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: context.spacing.md),
                       Text(
                         'Welcome to Quiz Arena!',
                         style: Theme.of(context).textTheme.headlineSmall,
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 24),
+                      SizedBox(height: context.spacing.xl),
                       TextFormField(
                         controller: _emailController,
                         validator: validateEmail,
@@ -91,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           border: OutlineInputBorder(),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: context.spacing.md),
                       TextFormField(
                         controller: _passwordController,
                         validator: (value) =>
@@ -118,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: context.spacing.lg),
                       FilledButton(
                         onPressed: isLoading ? null : _login,
                         child: isLoading

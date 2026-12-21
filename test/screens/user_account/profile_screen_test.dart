@@ -58,7 +58,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
     expect(find.text('QuizMaster'), findsOneWidget);
@@ -164,7 +164,7 @@ void main() {
     await tester.pumpAndSettle();
     sessions.add(TestAccountUser());
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('NewName'), findsOneWidget);
   });

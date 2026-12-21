@@ -165,8 +165,34 @@ The Member 3 tests (unit, repository, view-model, widget and integration) are li
 - `HistoryScreen` and `LeaderboardScreen` take an optional `service:` so widget tests can pass a fake. The app doesn't pass one, so they use Firestore as before.
 - Integration tests: `integration_test/pass_and_play_test.dart` and `integration_test/friend_challenge_test.dart` (run with `-d <emulator id>`). **Whoever builds the adb auto-test script:** include these two files.
 
-### Home screen
-`lib/screens/home_screen.dart` is a placeholder with Pass & Play, Friend Challenges, Leaderboards and History & Stats buttons. **Member 5** can redesign it. Just keep buttons that open `PassAndPlaySetupScreen`, `ChallengesScreen`, `LeaderboardScreen` and `HistoryScreen`.
+### App design, Home, voice and notifications (Member 5)
+
+**Theme and settings**
+- `lib/theme/app_theme.dart` builds the light and dark themes (Material 3, one seed colour). `lib/theme/app_spacing.dart` holds the gaps, widths and corner radius as a theme extension, so a screen writes `context.spacing.lg`, never `16`. `lib/theme/breakpoints.dart` decides when a screen counts as wide (600 px, the same rule as the answer grid).
+- **Screens take colours from `Theme.of(context).colorScheme`, text from `Theme.of(context).textTheme` and gaps from `context.spacing`.** `test/theme/no_hard_coded_style_test.dart` fails, with the file and line, when a screen or provider writes a colour, a `TextStyle`, a fixed gap, a fixed width or a radius by hand. Add a step to `AppSpacing` instead of a number.
+- There is one `MaterialApp`, in `main.dart`. The theme mode (System / Light / Dark) is in `SettingsProvider` and saved with `SharedPreferencesAsync` (`SettingsStore`), so it is still there after a restart. The Settings screen (gear icon on Home) also has sound effects, notifications and voice.
+
+**Home screen and daily challenge**
+- `lib/screens/home_screen.dart` is the shell with four tabs: Home, Leaderboards, History and Profile. A phone gets a bottom `NavigationBar`, a tablet or a phone on its side gets a `NavigationRail`.
+- The Home tab (`lib/screens/home/`) shows the streak, the daily challenge and four game modes: Solo, Pass & Play, Challenge a friend and Custom packs.
+- **Streak:** `StreakCalculator` counts days in a row with a game, from the play history (`PlayHistorySource`: solo games and friend challenge attempts). A streak is still alive today if the last game was yesterday.
+- **Daily challenge:** the same category for every player on a given day (`DailyChallenge.forDay`), 10 questions, any difficulty. "Done today" is kept per player on the phone (`DailyChallengeStore`). It uses `GameSetupScreen(daily:)`, so it is a normal solo game and counts like one.
+
+**Voice** (`flutter_tts`, `speech_to_text`)
+- **Read aloud:** `VoiceProvider` reads the question and then every answer with its letter (A to D). It is off until the player turns on "Read questions aloud" in Settings. The 20 second timer keeps running while it reads. The speaker button on the question reads it on demand.
+- **Answer by voice:** the microphone button listens once. `VoiceAnswerParser` accepts a letter ("B"), a position ("the third one") or the answer itself, and does **not** guess when two answers are close or the answer is hidden by 50/50. The answer goes through the normal `chooseAnswer`, so scoring is unchanged.
+- **Voice commands:** the microphone in the Home top bar understands "solo", "pass and play", "daily challenge", "challenges", "packs", "leaderboard", "history", "profile", "settings", "home", "dark mode", "light mode" and "back" (`VoiceCommandParser`).
+- The shared `QuestionView` / `SoloQuestionView` / challenge screen show a `VoiceBar`. Without a `VoiceProvider` they look and work as before.
+- Android needs the `RECORD_AUDIO` permission and `<queries>` entries, already in the manifest.
+
+**Notifications** (`flutter_local_notifications`, the one package that is not from the lectures)
+- Four kinds: a friend sends a challenge, a challenge result is ready, a daily challenge reminder, and "your streak is about to end" (20:00 if you have a streak and have not played today). Each can be turned off in Settings, and the reminder time can be changed.
+- `NotificationPlanner` decides what to show (pure functions, easy to test). `NotificationCoordinator` runs it: it watches `ChallengesProvider` and `HomeProvider`, remembers which challenges were already announced (per player, so a new phone does not announce old ones), and plans the reminders again when the numbers or the settings change. `HomeScreen` starts it and routes taps.
+- **Tapping a notification** opens the related screen: a challenge opens `ChallengeDetailsScreen`, the daily reminder opens the daily challenge (not if it is already done), the streak reminder opens Home. A tap that started the app waits until Home is up.
+- **Limit (no server):** challenge and result notifications only appear while the app process is alive (open or in the background). The two reminders are alarms scheduled on the phone, so they appear even if the app is closed. They can be a few minutes late (inexact alarms, so no exact-alarm permission). Each reminder is planned for its next time; opening the app plans the next one.
+- The Android build needs `compileSdk = 37` and core library desugaring (both set in `android/app/build.gradle.kts`), and the `POST_NOTIFICATIONS` permission with two receivers (in the manifest). Install Android SDK platform 37 if the build asks for it.
+
+**Tests and plan:** the Member 5 tests are listed with IDs in `test/MEMBER5_TEST_CASES.md`, including the manual checks to do on a phone. They use fakes (`test/helpers/home_fakes.dart`, `voice_fakes.dart`, `notification_fakes.dart`, `memory_settings_store.dart`) and need no internet, Firebase or permissions. Integration test: `integration_test/daily_voice_notification_test.dart` (**auto-test script:** include it).
 
 ### Tests
 The template counter test was removed because it tested the old demo app.

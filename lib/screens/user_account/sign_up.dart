@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../utils/validators.dart';
+import '../../theme/app_spacing.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key, this.isGuestUpgrade = false});
@@ -71,7 +72,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final isGuestUpgrade = widget.isGuestUpgrade;
     final theme = Theme.of(context);
     final fieldBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(context.spacing.radius),
     );
 
     final screen = Scaffold(
@@ -80,10 +81,15 @@ class _SignUpScreenState extends State<SignUpScreen> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: BoxConstraints(maxWidth: context.spacing.formWidth),
             child: SingleChildScrollView(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                padding: EdgeInsets.fromLTRB(
+                  context.spacing.xl,
+                  context.spacing.sm,
+                  context.spacing.xl,
+                  context.spacing.xl,
+                ),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -96,7 +102,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         textAlign: TextAlign.center,
                         style: theme.textTheme.headlineSmall,
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: context.spacing.sm),
                       Text(
                         isGuestUpgrade
                             ? 'Keep your existing progress'
@@ -106,7 +112,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      SizedBox(height: context.spacing.xl),
                       TextFormField(
                         controller: nicknameController,
                         validator: validateNickname,
@@ -117,7 +123,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           border: fieldBorder,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: context.spacing.md),
                       TextFormField(
                         controller: emailController,
                         validator: validateEmail,
@@ -128,7 +134,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           border: fieldBorder,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: context.spacing.md),
                       TextFormField(
                         controller: passwordController,
                         validator: validatePassword,
@@ -154,7 +160,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: context.spacing.md),
                       TextFormField(
                         controller: confirmPasswordController,
                         validator: (value) => validateConfirmPassword(
@@ -185,12 +191,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: context.spacing.lg),
                       FilledButton(
                         onPressed: isLoading ? null : _submit,
                         style: FilledButton.styleFrom(
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(
+                              context.spacing.radius,
+                            ),
                           ),
                         ),
                         child: isLoading

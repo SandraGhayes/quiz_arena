@@ -1,5 +1,7 @@
 import 'package:sqflite_common/sqlite_api.dart';
 
+import '../models/player.dart';
+import '../models/question.dart';
 import '../models/solo_game_summary.dart';
 
 class PendingScoreStore {
@@ -37,6 +39,28 @@ class PendingScoreStore {
           summary.playedAt?.millisecondsSinceEpoch ?? now,
         ],
       );
+      // Every answer, like ChallengeAttemptStore does, so an old game
+      // can show what was chosen, the right answer and the time taken.
+      List<PlayerAnswer> answers = summary.answers;
+      List<Question> questions = summary.questions;
+      for (int i = 0; i < answers.length && i < questions.length; i++) {
+        await txn.rawInsert(
+          'INSERT OR IGNORE INTO match_answers '
+          '(match_id, question_index, question_text, chosen_answer, '
+          'correct_answer, is_correct, time_ms, points) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            summary.gameId,
+            i,
+            questions[i].text,
+            answers[i].answer,
+            questions[i].correctAnswer,
+            answers[i].isCorrect ? 1 : 0,
+            answers[i].timeMs,
+            answers[i].points,
+          ],
+        );
+      }
       await txn.rawInsert(
         'INSERT OR IGNORE INTO pending_scores (match_id, uid, created_at) '
         'VALUES (?, ?, ?)',

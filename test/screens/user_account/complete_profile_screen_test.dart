@@ -38,7 +38,7 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       if (upgrade) {
-        await tester.tap(find.byTooltip('Profile'));
+        await tester.tap(find.text('Profile'));
         await tester.pumpAndSettle();
       }
       await tester.tap(find.text('Create Account'));

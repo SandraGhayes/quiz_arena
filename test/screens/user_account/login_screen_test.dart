@@ -79,7 +79,7 @@ void main() {
     expect(auth.isGuest, isTrue);
     expect(Navigator.of(tester.element(home)).canPop(), isFalse);
 
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(Chip, 'Guest'), findsOneWidget);
     expect(find.text('Email'), findsNothing);

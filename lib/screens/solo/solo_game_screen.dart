@@ -5,6 +5,7 @@ import '../../providers/solo_game.dart';
 import 'countdown_view.dart';
 import 'solo_question_view.dart';
 import 'solo_results_view.dart';
+import '../../theme/app_spacing.dart';
 
 /// Shows the solo game. The SoloGame is created by the route above this
 /// screen (see GameSetupScreen), so rebuilds and rotation keep the game.
@@ -53,7 +54,7 @@ class SoloGameScreen extends StatelessWidget {
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 800),
+              constraints: BoxConstraints(maxWidth: context.spacing.gameWidth),
               child: _buildBody(context, game),
             ),
           ),
@@ -88,22 +89,22 @@ class SoloGameScreen extends StatelessWidget {
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(context.spacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.error_outline, size: 64, color: colors.error),
-            const SizedBox(height: 16),
+            SizedBox(height: context.spacing.lg),
             Text(
               game.errorMessage ?? 'Something went wrong.',
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: context.spacing.xl),
             FilledButton(
               onPressed: game.restart,
               child: const Text('Try again'),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: context.spacing.sm),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Back'),

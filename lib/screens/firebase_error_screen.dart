@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'pass_and_play/pass_and_play_setup_screen.dart';
+import '../theme/app_spacing.dart';
 
 class FirebaseErrorScreen extends StatelessWidget {
   const FirebaseErrorScreen({super.key, required this.onRetry});
@@ -16,9 +17,9 @@ class FirebaseErrorScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(context.spacing.xl),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
+              constraints: BoxConstraints(maxWidth: context.spacing.formWidth),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -27,19 +28,19 @@ class FirebaseErrorScreen extends StatelessWidget {
                     size: 48,
                     color: theme.colorScheme.error,
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: context.spacing.lg),
                   Text(
                     'Online features are unavailable',
                     style: theme.textTheme.headlineSmall,
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.spacing.sm),
                   const Text(
                     'Quiz Arena couldn’t start its online services. '
                     'Try again or play Pass & Play offline.',
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: context.spacing.xl),
                   FilledButton(
                     onPressed: onRetry,
                     child: const Text('Try again'),

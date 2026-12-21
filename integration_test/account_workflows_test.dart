@@ -25,7 +25,7 @@ void main() {
 
     await _tap(tester, find.text('Create Account'));
     await _submitSignup(tester, 'NewPlayer', 'Create Account');
-    await _tap(tester, find.byTooltip('Profile'));
+    await _tap(tester, find.text('Profile'));
     expect(find.text('NewPlayer'), findsOneWidget);
     expect(find.text(email), findsOneWidget);
 
@@ -42,7 +42,7 @@ void main() {
     await tester.enterText(fields.first, email);
     await tester.enterText(fields.last, password);
     await _tap(tester, find.widgetWithText(FilledButton, 'Login'));
-    await _tap(tester, find.byTooltip('Profile'));
+    await _tap(tester, find.text('Profile'));
     expect(find.text('RenamedPlayer'), findsOneWidget);
     expect(repository.registerCalls, 1);
     expect(repository.logoutCalls, 1);
@@ -61,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
-    await _tap(tester, find.byTooltip('Profile'));
+    await _tap(tester, find.text('Profile'));
     expect(find.widgetWithText(Chip, 'Guest'), findsOneWidget);
     await _tap(tester, find.widgetWithText(FilledButton, 'Create Account'));
     final upgraded = TestAccountUser(email: email);
