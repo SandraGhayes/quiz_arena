@@ -18,7 +18,10 @@ class LeaderboardScreen extends StatefulWidget {
   /// provider uses the real Firestore one.
   final LeaderboardService? service;
 
-  const LeaderboardScreen({super.key, this.service});
+  /// Sent when the player comes back to this tab.
+  final Listenable? reload;
+
+  const LeaderboardScreen({super.key, this.service, this.reload});
 
   @override
   State<LeaderboardScreen> createState() => _LeaderboardScreenState();
@@ -54,6 +57,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         uid,
         service: widget.service,
         isGuest: isGuest,
+        reloadOn: widget.reload,
         local: localDatabase == null
             ? null
             : LocalMatchHistory(() => localDatabase.database),
@@ -268,7 +272,12 @@ class _LeaderboardTab extends StatelessWidget {
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(context.spacing.lg, 0, context.spacing.lg, context.spacing.lg),
+      padding: EdgeInsets.fromLTRB(
+        context.spacing.lg,
+        0,
+        context.spacing.lg,
+        context.spacing.lg,
+      ),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         TextTheme textTheme = Theme.of(context).textTheme;

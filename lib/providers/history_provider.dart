@@ -15,6 +15,7 @@ class HistoryProvider extends ChangeNotifier {
   final ResultService? _service;
   final LocalMatchHistory? _local;
   final bool isGuest;
+  final Listenable? _reloadOn;
 
   List<GameResult>? results;
   PlayerStats? stats;
@@ -24,20 +25,24 @@ class HistoryProvider extends ChangeNotifier {
   /// phone are shown.
   bool isOffline = false;
   bool _disposed = false;
+  bool _isLoading = false;
 
   HistoryProvider(
     this.uid, {
     ResultService? service,
     this._local,
     this.isGuest = false,
+    this._reloadOn,
   }) : _service = isGuest ? null : service ?? ResultService() {
+    _reloadOn?.addListener(load);
     load();
   }
 
   Future<void> load() async {
+    if (_isLoading) return;
+    _isLoading = true;
     hasError = false;
     isOffline = false;
-    results = null;
     _update();
 
     List<GameResult> online = [];
@@ -68,6 +73,7 @@ class HistoryProvider extends ChangeNotifier {
       results = merge(online, saved);
       stats = PlayerStats(results!);
     }
+    _isLoading = false;
     _update();
   }
 
@@ -96,6 +102,7 @@ class HistoryProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _reloadOn?.removeListener(load);
     super.dispose();
   }
 }

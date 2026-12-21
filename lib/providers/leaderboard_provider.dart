@@ -10,6 +10,7 @@ class LeaderboardProvider extends ChangeNotifier {
   final LeaderboardService _service;
   final bool isGuest;
   final LocalMatchHistory? _local;
+  final Listenable? _reloadOn;
 
   Leaderboard? global;
   Leaderboard? weekly;
@@ -24,7 +25,9 @@ class LeaderboardProvider extends ChangeNotifier {
     LeaderboardService? service,
     this.isGuest = false,
     this._local,
+    this._reloadOn,
   }) : _service = service ?? LeaderboardService() {
+    _reloadOn?.addListener(load);
     load();
   }
 
@@ -78,6 +81,7 @@ class LeaderboardProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _reloadOn?.removeListener(load);
     super.dispose();
   }
 }
