@@ -42,6 +42,7 @@ import 'services/shared_pack_store.dart';
 import 'services/trivia_api.dart';
 import 'services/user_service.dart';
 import 'theme/app_theme.dart';
+import 'theme/soft_stretch.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -236,6 +237,7 @@ class _StartupApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _themeModeOf(context),
+      scrollBehavior: const SoftStretchScrollBehavior(),
       home: screen,
     );
   }
@@ -333,6 +335,7 @@ class _AppGateState extends State<_AppGate> {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _themeModeOf(context),
+      scrollBehavior: const SoftStretchScrollBehavior(),
       home: _screenFor(gate, auth),
       builder: (context, child) {
         final Widget navigator = KeyedSubtree(
