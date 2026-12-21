@@ -15,7 +15,9 @@ class PackQuestion {
     return PackQuestion(
       text: text.trim(),
       correctAnswer: correctAnswer.trim(),
-      incorrectAnswers: incorrectAnswers.map((answer) => answer.trim()).toList(),
+      incorrectAnswers: incorrectAnswers
+          .map((answer) => answer.trim())
+          .toList(),
     );
   }
 }
@@ -46,6 +48,25 @@ class QuestionPack {
   });
 
   bool get canEdit => !isDownloaded;
+
+  /// The id of the shared pack this is. A second copy on the same phone has
+  /// "@owner" added to its own id.
+  String get sharedId => id.split('@').first;
+
+  QuestionPack withId(String newId) {
+    return QuestionPack(
+      id: newId,
+      title: title,
+      description: description,
+      authorUid: authorUid,
+      authorNickname: authorNickname,
+      isShared: isShared,
+      isDownloaded: isDownloaded,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      questions: questions,
+    );
+  }
 
   QuestionPack sharedBy({required String uid, required String nickname}) {
     return QuestionPack(

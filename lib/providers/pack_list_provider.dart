@@ -5,13 +5,21 @@ import '../services/pack_repository.dart';
 import '../services/pack_sharing.dart';
 
 class PackListProvider extends ChangeNotifier {
-  PackListProvider(this._repository, {this._sharing, this._uid});
+  PackListProvider(
+    this._repository, {
+    this._sharing,
+    this._uid,
+    this._ownerUid,
+  });
 
   static const String loginToShare = 'Log in with an account to share packs.';
 
   final PackRepository _repository;
   final PackSharing? _sharing;
   final String? _uid;
+
+  /// Whose packs to list: also set for guests, unlike [_uid].
+  final String? _ownerUid;
 
   List<QuestionPack> packs = [];
   Set<String> busyPackIds = {};
@@ -30,7 +38,7 @@ class PackListProvider extends ChangeNotifier {
     error = null;
     _notify();
     try {
-      packs = await _repository.listPacks();
+      packs = await _repository.listPacks(ownerUid: _ownerUid);
     } catch (e) {
       error = 'Could not load your question packs.';
     }

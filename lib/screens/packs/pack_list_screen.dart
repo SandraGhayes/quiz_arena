@@ -22,6 +22,10 @@ String? signedInUid(BuildContext context) {
   return (user == null || user.isAnonymous) ? null : user.uid;
 }
 
+/// The account or guest whose packs are shown, or null when signed out.
+String? currentUid(BuildContext context) =>
+    Provider.of<AuthViewModel?>(context, listen: false)?.currentUser?.uid;
+
 class PackListScreen extends StatelessWidget {
   const PackListScreen({super.key});
 
@@ -32,6 +36,7 @@ class PackListScreen extends StatelessWidget {
         context.read<PackRepository>(),
         sharing: Provider.of<PackSharing?>(context, listen: false),
         uid: signedInUid(context),
+        ownerUid: currentUid(context),
       )..load(),
       child: const _PackListView(),
     );
@@ -45,8 +50,11 @@ class _PackListView extends StatelessWidget {
     PackListProvider list = context.read<PackListProvider>();
     bool? saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (context) =>
-            PackEditorScreen(pack: pack, authorUid: signedInUid(context)),
+        builder: (context) => PackEditorScreen(
+          pack: pack,
+          authorUid: signedInUid(context),
+          ownerUid: currentUid(context),
+        ),
       ),
     );
     if (saved == true) {

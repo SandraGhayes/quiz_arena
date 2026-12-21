@@ -18,6 +18,7 @@ class SharedPacksScreen extends StatelessWidget {
         context.read<PackSharing>(),
         context.read<PackRepository>(),
         uid: signedInUid(context),
+        ownerUid: currentUid(context),
       )..load(),
       child: const _SharedPacksView(),
     );
