@@ -117,7 +117,7 @@ class _VoiceBarState extends State<VoiceBar> with WidgetsBindingObserver {
     final bool canAnswer = voice.settings.voiceAnswers && !widget.answered;
 
     String? status = listening
-        ? 'Listening... say A, B, C or the answer'
+        ? 'Listening... say "B", "option B" or the answer'
         : voice.message;
 
     return Column(
