@@ -64,6 +64,49 @@ class FakePackRepository extends PackRepository {
     packs.removeWhere((pack) => pack.id == id);
   }
 
+  @override
+  Future<void> markShared(
+    String id, {
+    required bool shared,
+    String? authorUid,
+    String? authorNickname,
+  }) async {
+    int index = packs.indexWhere((pack) => pack.id == id);
+    QuestionPack pack = packs[index];
+    packs[index] = QuestionPack(
+      id: pack.id,
+      title: pack.title,
+      description: pack.description,
+      authorUid: authorUid ?? pack.authorUid,
+      authorNickname: authorNickname ?? pack.authorNickname,
+      isShared: shared,
+      createdAt: pack.createdAt,
+      updatedAt: pack.updatedAt,
+      questions: pack.questions,
+    );
+  }
+
+  @override
+  Future<QuestionPack> saveDownloadedPack(
+    QuestionPack shared, {
+    String? ownerUid,
+  }) async {
+    QuestionPack pack = QuestionPack(
+      id: shared.id,
+      title: shared.title,
+      description: shared.description,
+      authorUid: shared.authorUid,
+      authorNickname: shared.authorNickname,
+      isDownloaded: true,
+      createdAt: shared.createdAt,
+      updatedAt: shared.updatedAt,
+      questions: shared.questions,
+    );
+    packs.removeWhere((saved) => saved.id == pack.id);
+    packs.insert(0, pack);
+    return pack;
+  }
+
   void _check(QuestionPack pack) {
     List<String> errors = PackValidator.validatePack(pack);
     if (errors.isNotEmpty) {

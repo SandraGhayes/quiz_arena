@@ -134,6 +134,62 @@ void main() {
     expect(repository.packs.single.questions.map((q) => q.text), ['Second']);
   });
 
+  testWidgets('a question can be changed, and a broken one is not accepted', (
+    tester,
+  ) async {
+    QuestionPack pack = makePack(
+      questions: [makePackQuestion('First'), makePackQuestion('Second')],
+    );
+    repository = FakePackRepository([pack]);
+    await openEditor(tester, pack: pack);
+
+    await tester.tap(find.text('2. Second'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit question'), findsOneWidget);
+
+    Finder question = find.widgetWithText(TextFormField, 'Question 2');
+    await tester.enterText(question, '');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter the question.'), findsOneWidget);
+
+    await tester.enterText(question, 'Which one is a snake?');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Option B'),
+      'Python',
+    );
+    await tester.tap(find.byTooltip('Mark option B as correct'));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1. First'), findsOneWidget);
+    expect(find.text('2. Which one is a snake?'), findsOneWidget);
+    expect(find.text('Answer: Python'), findsOneWidget);
+
+    await tester.tap(find.text('Save pack'));
+    await tester.pumpAndSettle();
+
+    PackQuestion saved = repository.packs.single.questions.last;
+    expect(saved.text, 'Which one is a snake?');
+    expect(saved.correctAnswer, 'Python');
+    expect(saved.incorrectAnswers, ['Dart', 'Swift', 'Java']);
+  });
+
+  testWidgets('the same question twice cannot be saved', (tester) async {
+    QuestionPack pack = makePack(
+      questions: [makePackQuestion('Same'), makePackQuestion('same')],
+    );
+    repository = FakePackRepository([pack]);
+    await openEditor(tester, pack: pack);
+
+    await tester.tap(find.text('Save pack'));
+    await tester.pumpAndSettle();
+
+    expect(repository.updated, 0);
+    expect(find.byType(PackEditorScreen), findsOneWidget);
+    expect(find.textContaining('Question 2'), findsOneWidget);
+  });
+
   testWidgets('leaving with unsaved changes asks first', (tester) async {
     await openEditor(tester);
 
