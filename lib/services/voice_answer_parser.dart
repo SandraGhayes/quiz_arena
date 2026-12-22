@@ -2,8 +2,9 @@
 /// answers on screen. Pure Dart, so every rule here has a plain unit test.
 ///
 /// It accepts three ways of answering:
-///  * a letter: "B", "option B", "answer c", and the way a recogniser
-///    often writes a spoken letter ("bee", "see", "dee")
+///  * a letter after "option": "option B", also when the recogniser writes
+///    the letter as a word ("option see"). A letter alone is too short for
+///    the recogniser to hear, so it is not accepted
 ///  * a number or an ordinal: "second", "number three", "4"
 ///  * the text of the answer: "Paris", "I think it's Paris"
 ///
@@ -18,36 +19,40 @@ class VoiceAnswerParser {
   /// ...and this much better than the next best answer.
   static const double minGap = 0.15;
 
-  /// What a spoken letter or number means, as a position in the list.
-  static const Map<String, int> _positions = {
+  /// What a letter after "option" means, as a position in the list.
+  static const Map<String, int> _letters = {
     'a': 0,
     'ay': 0,
     'eh': 0,
     'aye': 0,
+    'b': 1,
+    'bee': 1,
+    'be': 1,
+    'c': 2,
+    'see': 2,
+    'sea': 2,
+    'si': 2,
+    'd': 3,
+    'dee': 3,
+    'de': 3,
+  };
+
+  /// What a spoken number means, as a position in the list.
+  static const Map<String, int> _numbers = {
     'first': 0,
     'one': 0,
     '1': 0,
     '1st': 0,
-    'b': 1,
-    'bee': 1,
-    'be': 1,
     'second': 1,
     'two': 1,
     'too': 1,
     'to': 1,
     '2': 1,
     '2nd': 1,
-    'c': 2,
-    'see': 2,
-    'sea': 2,
-    'si': 2,
     'third': 2,
     'three': 2,
     '3': 2,
     '3rd': 2,
-    'd': 3,
-    'dee': 3,
-    'de': 3,
     'fourth': 3,
     'four': 3,
     'for': 3,
@@ -122,7 +127,7 @@ class VoiceAnswerParser {
   /// Returns the index in [options] of the answer the player meant, or null.
   ///
   /// [options] are the answers as they are on screen, in order (a hidden
-  /// 50/50 answer is simply not in the list), so "B" is always the second
+  /// 50/50 answer is simply not in the list), so "option B" is always the
   /// one the player can see.
   static int? parse(String transcript, List<String> options) {
     if (options.isEmpty) {
@@ -138,9 +143,9 @@ class VoiceAnswerParser {
     List<String> rest = _stripFillers(heard);
     bool explicit = rest.any(_markers.contains);
     rest = rest.where((word) => !_markers.contains(word)).toList();
-    int? position = _position(rest, options.length);
+    int? position = _position(rest, options.length, _numbers);
     if (explicit) {
-      return position;
+      return position ?? _position(rest, options.length, _letters);
     }
 
     int? byText = _matchText(heard, options);
@@ -171,8 +176,13 @@ class VoiceAnswerParser {
     return words.sublist(start, end);
   }
 
-  /// "b", "second", "4": the position it stands for, if it fits the list.
-  static int? _position(List<String> word, int optionCount) {
+  /// "b", "second", "4": the position it has in [positions], if it fits the
+  /// list.
+  static int? _position(
+    List<String> word,
+    int optionCount,
+    Map<String, int> positions,
+  ) {
     // "the second one": the "one" only repeats the position before it.
     if (word.length == 2 && word.last == 'one' && word.first != 'one') {
       word = [word.first];
@@ -180,7 +190,7 @@ class VoiceAnswerParser {
     if (word.length != 1) {
       return null;
     }
-    int? index = _positions[word.first];
+    int? index = positions[word.first];
     if (index == null || index >= optionCount) {
       return null;
     }

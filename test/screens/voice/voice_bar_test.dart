@@ -165,7 +165,7 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('Listening'), findsOneWidget);
-      speech.finishListening('A');
+      speech.finishListening('option A');
       await tester.pump();
     });
 
@@ -208,7 +208,7 @@ void main() {
 
     testWidgets('after the answer both buttons are off', (tester) async {
       await pumpBar(tester);
-      speech.heard = 'A';
+      speech.heard = 'option A';
       await tester.tap(find.byKey(const ValueKey('micButton')));
       await tester.pump();
       await tester.pump();
@@ -230,7 +230,7 @@ void main() {
       await pumpBar(tester);
       await tester.pump();
       expect(tts.isSpeaking, isTrue);
-      speech.heard = 'A';
+      speech.heard = 'option A';
       tts.holdSpeech = false;
 
       await tester.tap(find.byKey(const ValueKey('micButton')));
@@ -329,7 +329,7 @@ void main() {
           .where((answer) => !game.hiddenAnswers.contains(answer))
           .toList();
       expect(visible, hasLength(2));
-      speech.heard = 'B';
+      speech.heard = 'option B';
 
       await tester.tap(find.byKey(const ValueKey('micButton')));
       await tester.pump();

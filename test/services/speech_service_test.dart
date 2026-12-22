@@ -12,16 +12,19 @@ void main() {
     service = SpeechToTextService(speech: recogniser);
   });
 
-  test('a letter that arrives after the microphone closed is kept', () async {
-    final words = service.listenOnce();
-    await pumpEventQueue();
+  test(
+    'a short answer that arrives after the microphone closed is kept',
+    () async {
+      final words = service.listenOnce();
+      await pumpEventQueue();
 
-    recogniser.close();
-    await pumpEventQueue();
-    recogniser.hear('B', isFinal: true);
+      recogniser.close();
+      await pumpEventQueue();
+      recogniser.hear('option B', isFinal: true);
 
-    expect(await words, 'B');
-  });
+      expect(await words, 'option B');
+    },
+  );
 
   test(
     'waits long for the first words, then ends after a short pause',

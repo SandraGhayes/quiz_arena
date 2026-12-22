@@ -54,11 +54,11 @@ notification appearing while the app is closed. See "Manual checks" at the end.
 
 | ID | File | Test case | Expected result |
 |---|---|---|---|
-| M5-U20 | `test/services/voice_answer_parser_test.dart` | `VoiceAnswerParser` | "A", "option b", "the third one", the exact answer, case and punctuation ignored, chatty words, near spellings, long answers in part, "and" for "&", numbers said as words; an unclear, shared or hidden answer is **not** guessed; nothing heard gives no answer |
+| M5-U20 | `test/services/voice_answer_parser_test.dart` | `VoiceAnswerParser` | "option b", a letter alone is **not** accepted, "the third one", the exact answer, case and punctuation ignored, chatty words, near spellings, long answers in part, "and" for "&", numbers said as words; an unclear, shared or hidden answer is **not** guessed; nothing heard gives no answer |
 | M5-U21 | `test/services/voice_command_parser_test.dart` | `VoiceCommandParser` | Each command phrase is understood ("solo", "pass and play", "daily challenge", "settings", "dark mode", ...), ignoring case; part of a word does not match; two different requests at once give null |
 | M5-U22 | `test/providers/voice_provider_test.dart` | Read aloud | The question and every answer with its letter; reads only when "read aloud" is on, except from the speaker button; uses the speech rate; a new question replaces the old reading; says so when the phone has no voice |
 | M5-U23 | same | Answer by voice | Position or text gives the answer; reading stops before listening; "heard nothing", "not an answer" and "no microphone permission" give their own messages; a second press does nothing; `stop` ends reading or listening; no notification after dispose |
-| M5-U24 | `test/services/speech_service_test.dart` | `SpeechToTextService` | A letter that arrives after the microphone closed is kept; long wait for the first words, short pause after them; partial words used when the microphone closes; an error or a time-out with nothing heard gives null |
+| M5-U24 | `test/services/speech_service_test.dart` | `SpeechToTextService` | A short answer that arrives after the microphone closed is kept; long wait for the first words, short pause after them; partial words used when the microphone closes; an error or a time-out with nothing heard gives null |
 
 ## Unit tests: notifications
 
@@ -106,6 +106,6 @@ Do these once before the demo; the tests above cannot show them.
 2. **Reminder with the app closed:** set the daily reminder a few minutes ahead, close the app (swipe it away), wait. The reminder appears, and tapping it opens the daily challenge. It can be a few minutes late.
 3. **Friend challenge:** with two phones, send a challenge to the second. The second phone shows a notification while the app is open or in the background; tapping it opens the challenge. (Not while the app is swiped away: there is no server to push it.)
 4. **Read aloud:** Settings, turn on "Read questions aloud". Start a solo game: the question and the answers A to D are spoken.
-5. **Answer by voice:** press the microphone, say "B" or the answer. The answer is chosen. Say something unrelated: the message "I heard ..., but that is not one of the answers." appears and nothing is chosen.
+5. **Answer by voice:** press the microphone, say "option B" or the answer. The answer is chosen. Say something unrelated: the message "I heard ..., but that is not one of the answers." appears and nothing is chosen.
 6. **Voice command:** on Home, press the microphone in the top bar, say "dark mode". The app turns dark and the choice is still there after restarting.
 7. **Layouts:** turn the phone on its side (side rail instead of the bottom bar); on a tablet or the tablet emulator, check Home, Settings and a game.

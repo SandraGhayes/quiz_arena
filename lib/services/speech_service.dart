@@ -25,7 +25,7 @@ abstract class SpeechService {
 class SpeechToTextService implements SpeechService {
   static const String localeId = 'en_US';
 
-  /// How long to wait for the first words. A single letter ("B") only
+  /// How long to wait for the first words. A short answer ("option B") only
   /// arrives a moment after it was said, so this has to be generous.
   static const Duration firstWordsWait = Duration(seconds: 7);
 

@@ -11,7 +11,7 @@ import '../../theme/app_spacing.dart';
 ///
 ///  * Speaker: reads the question and its answers (it also reads by itself
 ///    when "read questions aloud" is on).
-///  * Microphone: the player says "B" or the answer, and it is chosen.
+///  * Microphone: the player says "option B" or the answer, and it is chosen.
 ///
 /// Put it on the question screen with a key that changes with every
 /// question: a new question then gets a new bar, which reads the new
@@ -117,7 +117,7 @@ class _VoiceBarState extends State<VoiceBar> with WidgetsBindingObserver {
     final bool canAnswer = voice.settings.voiceAnswers && !widget.answered;
 
     String? status = listening
-        ? 'Listening... say "B", "option B" or the answer'
+        ? 'Listening... say "option B" or the answer'
         : voice.message;
 
     return Column(

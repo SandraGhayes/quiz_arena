@@ -7,24 +7,20 @@ void main() {
   int? parse(String heard, [List<String> options = cities]) =>
       VoiceAnswerParser.parse(heard, options);
 
-  group('letters', () {
+  group('a letter after "option"', () {
     final cases = {
-      'A': 0,
-      'a': 0,
-      'B': 1,
-      'c': 2,
-      'D': 3,
+      'option A': 0,
       'option B': 1,
       'Option c': 2,
-      'answer d': 3,
-      'the answer is a': 0,
+      'option d': 3,
       'letter b': 1,
       'choice c': 2,
-      'I think it\'s B': 1,
-      'B please': 1,
+      'the answer is option a': 0,
+      'I think it\'s option B': 1,
       'Option B, please.': 1,
-      'final answer D': 3,
-      'I choose C': 2,
+      'option bee': 1,
+      'option see': 2,
+      'option dee': 3,
     };
     cases.forEach((heard, index) {
       test('"$heard" is position $index', () {
@@ -33,16 +29,15 @@ void main() {
     });
   });
 
-  group('how a recogniser writes spoken letters', () {
-    final cases = {'bee': 1, 'be': 1, 'see': 2, 'sea': 2, 'dee': 3, 'ay': 0};
-    cases.forEach((heard, index) {
-      test('"$heard" is position $index', () {
-        expect(parse(heard), index);
+  group('a letter alone is not an answer', () {
+    for (final heard in ['A', 'b', 'C', 'D', 'B please', 'bee', 'see', 'ay']) {
+      test('"$heard" is not accepted', () {
+        expect(parse(heard), isNull);
       });
-    });
+    }
 
-    test('"option see" is the third answer', () {
-      expect(parse('option see'), 2);
+    test('unless it is the text of an answer', () {
+      expect(parse('C', ['K', 'C', 'E']), 1);
     });
   });
 
@@ -142,7 +137,7 @@ void main() {
       expect(parse('true', options), 0);
       expect(parse('False', options), 1);
       expect(parse('it is false', options), 1);
-      expect(parse('B', options), 1);
+      expect(parse('option B', options), 1);
     });
   });
 
@@ -163,7 +158,7 @@ void main() {
     });
 
     test('no answers at all', () {
-      expect(parse('A', const []), isNull);
+      expect(parse('option A', const []), isNull);
     });
 
     test('two answers that sound the same are a tie', () {
@@ -185,15 +180,15 @@ void main() {
   });
 
   group('hidden 50/50 answers', () {
-    // The screen shows only two answers, so "B" is the second visible one.
+    // The screen shows only two answers, so "option B" is the second visible one.
     const visible = ['Paris', 'Madrid'];
 
-    test('B is the second visible answer', () {
-      expect(parse('B', visible), 1);
+    test('option B is the second visible answer', () {
+      expect(parse('option B', visible), 1);
     });
 
     test('C and D are not available', () {
-      expect(parse('C', visible), isNull);
+      expect(parse('option C', visible), isNull);
       expect(parse('option d', visible), isNull);
     });
 

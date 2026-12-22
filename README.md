@@ -180,7 +180,7 @@ The Member 3 tests (unit, repository, view-model, widget and integration) are li
 
 **Voice** (`flutter_tts`, `speech_to_text`)
 - **Read aloud:** `VoiceProvider` reads the question and then every answer with its letter (A to D). It is off until the player turns on "Read questions aloud" in Settings. The 20 second timer keeps running while it reads. The speaker button on the question reads it on demand.
-- **Answer by voice:** the microphone button listens once. `VoiceAnswerParser` accepts a letter ("B"), a position ("the third one") or the answer itself, and does **not** guess when two answers are close or the answer is hidden by 50/50. The answer goes through the normal `chooseAnswer`, so scoring is unchanged.
+- **Answer by voice:** the microphone button listens once. `VoiceAnswerParser` accepts "option B" (not the letter alone), a position ("the third one") or the answer itself, and does **not** guess when two answers are close or the answer is hidden by 50/50. The answer goes through the normal `chooseAnswer`, so scoring is unchanged.
 - **Voice commands:** the microphone in the Home top bar understands "solo", "pass and play", "daily challenge", "challenges", "packs", "leaderboard", "history", "profile", "settings", "home", "dark mode", "light mode" and "back" (`VoiceCommandParser`).
 - The shared `QuestionView` / `SoloQuestionView` / challenge screen show a `VoiceBar`. Without a `VoiceProvider` they look and work as before.
 - Android needs the `RECORD_AUDIO` permission and `<queries>` entries, already in the manifest.
