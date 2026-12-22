@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/question.dart';
+import 'api/api_exceptions.dart';
 import 'question_cache.dart';
 import 'question_source.dart';
 
@@ -19,6 +20,12 @@ class CachedQuestionSource implements QuestionSource {
 
   CachedQuestionSource({required this._inner, required this._cache});
 
+  static bool canPlayOffline(Object error) {
+    return error is NoInternetException ||
+        error is RequestTimeoutException ||
+        error is ServerException;
+  }
+
   @override
   Future<List<Question>> getQuestions({
     required int amount,
@@ -32,8 +39,11 @@ class CachedQuestionSource implements QuestionSource {
         category: category,
         difficulty: difficulty,
       );
-    } catch (e) {
-      return _getFromCache(amount, category, difficulty);
+    } catch (error, stackTrace) {
+      if (!canPlayOffline(error)) {
+        rethrow;
+      }
+      return _getFromCache(amount, category, difficulty, error, stackTrace);
     }
 
     try {
@@ -48,17 +58,22 @@ class CachedQuestionSource implements QuestionSource {
     int amount,
     String? category,
     String? difficulty,
+    Object onlineError,
+    StackTrace stackTrace,
   ) async {
     List<Question> questions = await _cache.takeUnused(
       amount: amount,
       category: category,
       difficulty: difficulty,
     );
-    if (questions.isEmpty) {
+    if (questions.isNotEmpty) {
+      return questions;
+    }
+    if (onlineError is NoInternetException) {
       throw OfflineQuestionsException(
         'No saved questions for offline play. Play online once to download some.',
       );
     }
-    return questions;
+    Error.throwWithStackTrace(onlineError, stackTrace);
   }
 }
