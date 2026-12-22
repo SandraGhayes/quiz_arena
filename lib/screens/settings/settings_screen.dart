@@ -175,7 +175,7 @@ class SettingsScreen extends StatelessWidget {
                   key: const ValueKey('voiceAnswersSwitch'),
                   title: const Text('Answer by voice'),
                   subtitle: const Text(
-                    'Shows a microphone button. Say A, B, C, D or the answer.',
+                    'Shows a microphone button. Say "option B" or the answer.',
                   ),
                   value: settings.settings.voiceAnswers,
                   onChanged: settings.setVoiceAnswers,

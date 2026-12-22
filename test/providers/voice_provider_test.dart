@@ -164,7 +164,7 @@ void main() {
       final voice = make();
       final reading = voice.readQuestion(question, answers);
       await Future<void>.delayed(Duration.zero);
-      speech.heard = 'A';
+      speech.heard = 'option A';
 
       final index = await voice.listenForAnswer(answers);
       await reading;
@@ -181,7 +181,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(voice.state, VoiceState.listening);
 
-      speech.finishListening('C');
+      speech.finishListening('option C');
       expect(await listening, 2);
       expect(voice.state, VoiceState.idle);
     });
@@ -223,7 +223,7 @@ void main() {
 
       expect(second, isNull);
       expect(speech.listens, 1);
-      speech.finishListening('A');
+      speech.finishListening('option A');
       expect(await first, 0);
     });
 
@@ -233,7 +233,7 @@ void main() {
       await voice.listenForAnswer(answers);
       expect(voice.message, isNotNull);
 
-      speech.heard = 'A';
+      speech.heard = 'option A';
       await voice.listenForAnswer(answers);
 
       expect(voice.message, isNull);
@@ -298,7 +298,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       voice.dispose();
-      speech.finishListening('A');
+      speech.finishListening('option A');
 
       expect(await listening, isNull);
     });

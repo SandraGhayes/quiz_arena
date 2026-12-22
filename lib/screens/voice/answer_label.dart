@@ -5,7 +5,7 @@ import '../../providers/voice_provider.dart';
 import '../../theme/app_spacing.dart';
 
 /// The text of one answer button. When voice is on, it starts with the
-/// letter the player can say ("A", "B"...), the same letter that is read
+/// letter the player can say ("option A"), the same letter that is read
 /// aloud with the answer.
 class AnswerLabel extends StatelessWidget {
   final int index;
