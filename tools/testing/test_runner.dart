@@ -572,14 +572,12 @@ class Runner {
         (throw StateError(
           'Cannot determine compileSdk from android/app/build.gradle.kts.',
         ));
-    if (!File(
-          joinPath([
-            sdk.path,
-            'platforms',
-            'android-$compileSdk',
-            'android.jar',
-          ]),
-        ).existsSync() ||
+    final hasPlatform = ['android-$compileSdk', 'android-$compileSdk.0'].any(
+      (name) => File(
+        joinPath([sdk.path, 'platforms', name, 'android.jar']),
+      ).existsSync(),
+    );
+    if (!hasPlatform ||
         !File(joinPath([sdk.path, 'build-tools', buildTools, 'aapt2$suffix']))
             .existsSync()) {
       throw StateError(
