@@ -37,7 +37,9 @@ class FirestoreSharedPackStore implements SharedPackStore {
         .collection(collection)
         .orderBy('updatedAt', descending: true)
         .limit(fetchLimit)
-        .get();
+        // From the server only: without internet the cache is empty, which
+        // would read as "nobody has shared a pack".
+        .get(const GetOptions(source: Source.server));
     List<QuestionPack> packs = [];
     for (QueryDocumentSnapshot<Map<String, dynamic>> doc in snapshot.docs) {
       try {

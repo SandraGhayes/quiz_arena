@@ -18,6 +18,7 @@ class SharedPacksScreen extends StatelessWidget {
         context.read<PackSharing>(),
         context.read<PackRepository>(),
         uid: signedInUid(context),
+        ownerUid: currentUid(context),
       )..load(),
       child: const _SharedPacksView(),
     );
@@ -119,6 +120,11 @@ class _SharedPacksView extends StatelessWidget {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : FilledButton.tonal(
+                      // The theme makes buttons full width, which a list
+                      // tile has no room for.
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                      ),
                       onPressed: () => _download(context, pack),
                       child: Text(downloaded ? 'Update' : 'Download'),
                     ),

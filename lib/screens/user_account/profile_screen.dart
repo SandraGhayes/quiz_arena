@@ -10,7 +10,10 @@ import 'sign_up.dart';
 import '../../theme/app_spacing.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  /// Sent when the player comes back to this tab.
+  final Listenable? reload;
+
+  const ProfileScreen({super.key, this.reload});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -18,15 +21,26 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   int? _pendingPoints;
+
+  /// The total to show while saved games are being uploaded, so it doesn't
+  /// drop to the old server total in between.
+  int? _uploadingTotal;
   String? _pointsError;
   Future<void>? _refreshing;
 
   @override
   void initState() {
     super.initState();
+    widget.reload?.addListener(_refreshProfile);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _refreshProfile();
     });
+  }
+
+  @override
+  void dispose() {
+    widget.reload?.removeListener(_refreshProfile);
+    super.dispose();
   }
 
   Future<void> _refreshProfile() {
@@ -52,6 +66,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         });
 
         if (!auth.isGuest && pendingPoints > 0 && sync != null) {
+          final player = profile.profile;
+          if (player != null) {
+            setState(
+              () => _uploadingTotal = player.totalPoints + pendingPoints,
+            );
+          }
           await sync.syncNow();
           if (!mounted || auth.currentUser?.uid != uid) return;
           final remainingPoints = await store.pendingPoints(uid);
@@ -67,6 +87,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } finally {
       if (mounted && auth.currentUser?.uid == uid) await profile.refresh();
+      if (mounted) setState(() => _uploadingTotal = null);
     }
   }
 
@@ -172,7 +193,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final localizations = MaterialLocalizations.of(context);
     final message = profile.errorMessage;
     final isGuest = auth.isGuest;
-    int? totalPoints = player?.totalPoints;
+    int? totalPoints = _uploadingTotal ?? player?.totalPoints;
     if (isGuest && _pendingPoints != null) {
       totalPoints = (totalPoints ?? 0) + _pendingPoints!;
     }
@@ -320,6 +341,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             : () => _editProfile(context, nickname, email),
                         child: const Text('Edit Profile'),
                       ),
+                    SizedBox(height: context.spacing.md),
                     OutlinedButton(
                       onPressed: isLoading
                           ? null

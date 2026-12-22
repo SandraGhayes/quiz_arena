@@ -20,7 +20,7 @@ import 'package:quiz_arena/services/trivia_api.dart';
 // Questions, login and saving are fakes, so no internet or Firebase is
 // needed. The test ends when the result is handed to SoloResultSaver.
 // Queueing it for the leaderboard while offline (the pending_scores table)
-// belongs to the offline sync part and is not covered here.
+// is covered in offline_score_sync_test.dart.
 //
 // Run on a device: flutter test integration_test/solo_game_test.dart
 

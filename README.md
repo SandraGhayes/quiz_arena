@@ -53,8 +53,8 @@ lib/
 ### Questions (shared by all game modes)
 - `lib/models/question.dart` is the shared `Question` model. Its fields match the Open Trivia DB response: `text`, `category`, `difficulty`, `correctAnswer`, `incorrectAnswers`. The answer buttons are shuffled once when a question is created.
 - `lib/services/question_source.dart` is the shared interface: `getQuestions(amount, category, difficulty)`. Any place that gets questions (the API with Dio, the offline SQLite cache, custom packs) should implement it. Game modes then work with all of them.
-- **The question source is chosen once, in `main.dart`:** `Provider<QuestionSource>.value(value: SampleQuestionSource())`. Every mode reads it with `context.read<QuestionSource>()` (or through its provider), so screens never create a source themselves.
-- `SampleQuestionSource` returns 20 built-in questions and is only a placeholder. **Member 2:** add an `ApiQuestionSource` that implements `QuestionSource`, then change only that line in `main.dart`. **Member 4:** to add the offline fallback, wrap it in the same place, for example `CachedQuestionSource(inner: ApiQuestionSource(), cache: ...)`. Pass-and-play and friend challenges then use it automatically.
+- **The question source is chosen once, in `main.dart`:** `Provider<QuestionSource>.value(value: CachedQuestionSource(inner: apiQuestionSource, cache: QuestionCache(...)))`. The Open Trivia API (`ApiQuestionSource`, Member 2) is wrapped by the offline cache (`CachedQuestionSource`, Member 4), so solo, pass-and-play and friend challenges all play saved questions when there is no internet. Every mode reads it with `context.read<QuestionSource>()` (or through its provider), so screens never create a source themselves.
+- `SampleQuestionSource` (20 built-in questions) was the placeholder before the API existed. The app no longer uses it.
 
 ### Scoring
 `lib/services/score_calculator.dart` is the one place where points are calculated:
@@ -193,6 +193,55 @@ The Member 3 tests (unit, repository, view-model, widget and integration) are li
 - The Android build needs `compileSdk = 37` and core library desugaring (both set in `android/app/build.gradle.kts`), and the `POST_NOTIFICATIONS` permission with two receivers (in the manifest). Install Android SDK platform 37 if the build asks for it.
 
 **Tests and plan:** the Member 5 tests are listed with IDs in `test/MEMBER5_TEST_CASES.md`, including the manual checks to do on a phone. They use fakes (`test/helpers/home_fakes.dart`, `voice_fakes.dart`, `notification_fakes.dart`, `memory_settings_store.dart`) and need no internet, Firebase or permissions. Integration test: `integration_test/daily_voice_notification_test.dart` (**auto-test script:** include it).
+
+### Offline mode, sync and question packs (Member 4)
+
+**Local database** (`sqflite_sqlcipher`)
+- `LocalDatabase` (`lib/services/local_database.dart`) opens one SQLite file with these tables: `players`, `categories`, `cached_questions`, `question_packs`, `pack_questions`, `matches`, `match_answers`, `pending_scores`. Foreign keys are on (`PRAGMA foreign_keys`), so deleting a pack deletes its questions and deleting a match deletes its answers. Indexes match the main queries: offline questions by `(category, used)`, packs by `updated_at`, history by `(player_uid, played_at)`, the upload queue by `created_at`.
+- It is created once in `main.dart` and shared with Provider. **Don't open a second database:** use `context.read<LocalDatabase>()` or one of the stores below. A new table or column needs a new `LocalDatabase.version` and a step in `upgradeTables`.
+
+**Encryption when the app is inactive**
+- The whole file is encrypted with SQLCipher. The password is 32 random bytes made on the first launch (`DatabaseKey`) and kept in `flutter_secure_storage` (Android Keystore). It is never in the code or on GitHub.
+- `DatabaseLifecycle` closes the database when the app is hidden, paused or closed, so nothing stays unlocked in memory. It reopens by itself the next time it is needed. It does **not** close on "inactive" (notification shade, a dialog), so a save in progress is not cut off.
+
+**Offline questions**
+- `CachedQuestionSource` wraps any `QuestionSource` (the Decorator pattern). Online, it returns the API questions and saves a copy in `cached_questions` (`QuestionCache`). When the API fails with **no internet, a timeout or a server error**, it plays saved questions instead.
+- Other API errors (not enough questions, invalid settings, expired token, too many requests) are shown to the player, not hidden by the cache: the player is online, so saved questions would be the wrong answer to those problems. Rate limits are already spaced out by the retry interceptor.
+- With nothing saved, "no internet" shows "No saved questions for offline play"; a timeout or server error shows its own message.
+- **No repeats:** offline play takes questions with `used = 0`, marks them `used = 1`, and only starts a category and difficulty again when all its questions were used. Online games save questions as unused, so they don't use up the offline set.
+- Categories are saved too (`CategoryCache`, Member 2), so the setup screens work offline.
+
+**Offline scores and upload**
+- `OfflineFirstSoloResultSaver` wraps `FirestoreSoloResultSaver` (`game_setup_screen.dart`). It saves the game in `matches` and `match_answers` and queues it in `pending_scores` **first**, then tries to upload with a 10 second timeout. Offline, the game is still shown as saved.
+- `ScoreSync` uploads the queue when Firebase starts and whenever the connection comes back (`connectivity_plus`), and after any successful upload. One sync runs at a time. A score is removed from the queue only after Firestore confirms it. Guest games stay on the phone and are uploaded once the same account is upgraded (`canUpload`).
+- Friend challenge attempts use the same tables (`ChallengeAttemptStore`, Member 3).
+
+**Local players table**
+- `PlayerStore` keeps the signed-in player in `players`: nickname, total points and whether it is a guest. `main.dart` updates it whenever the login or the profile changes. Games saved before the profile loads first write the placeholder nickname "Player", which is replaced as soon as the profile is known.
+
+**Conflict strategy (Requirement #3)**
+
+| Conflict | What happens | Why |
+|---|---|---|
+| A score upload is retried after a lost connection or a lost reply | The game id is made once and used for both the local row and `results/{gameId}_{uid}`. `ResultService` saves the result and the points in one transaction that does nothing if the result exists. The local queue entry is removed only after the upload is confirmed | The app may send a score more than once, but the server counts it once. Retrying is always safe, so the queue never needs to know whether a lost upload actually arrived |
+| The same game is queued twice, or two syncs run together | `pending_scores.match_id` is the primary key (`INSERT OR IGNORE`); `ScoreSync` runs one sync at a time and runs again if asked during a sync | No duplicate work even before the server check |
+| A queued score belongs to a guest or another account on the phone | It is uploaded only when that same account is signed in (Firestore rules also require it) | Points always go to the player who earned them |
+| Online and offline question sets | `cached_questions.text` is unique; saving again never resets `used` | The offline set grows without duplicates and keeps its no-repeat order |
+| A shared pack is edited | Only the author can write `packs/{id}` (app check and Firestore rules). The author's phone is the source of truth: "Update shared copy" replaces the online copy | One writer per pack, so there is nothing to merge |
+| A shared pack is downloaded again | The downloaded copy is replaced by the online one. A download never replaces your own pack | The author's version wins for copies; your own work is never overwritten |
+| A shared pack is deleted | The online copy is removed first; if that fails (offline), the pack is kept and the player is told | No online copy is left that nobody can remove |
+| The database key no longer matches the file (reinstall with backup) | The database is created again | Saved questions download again. Unsent scores are lost, which is rare and better than an app that can't open its database |
+
+We chose "offline first, then upload with idempotent writes" because the free Spark plan has no Cloud Functions: the app itself must make retries safe, and a fixed id plus a transaction gives the same result as sending each score exactly once.
+
+**Question packs**
+- Screens: `PackListScreen`, `PackEditorScreen`, `PackQuestionScreen`, `SharedPacksScreen` (`lib/screens/packs/`), with `PackListProvider`, `PackEditorProvider` and `SharedPacksProvider`. Storage: `PackRepository` (SQLite), sharing: `PackSharing` and `FirestoreSharedPackStore` (`packs/{packId}`).
+- Validation (`PackValidator`): every question has text and four different, non-empty options with exactly one right answer; a pack has a title and 1 to 50 questions, with no question twice. The same rules run in the forms and again before saving.
+- Packs work fully offline. Each account on the phone only sees its own packs. Downloaded packs can be played and deleted, not edited or shared again.
+- Playing a pack uses the normal solo game through `PackQuestionSource`. **Pack games don't count on the leaderboards**, because the players write their own questions.
+- The `packs` rule in `firestore.rules`: any signed-in player can read, only the author can create, update or delete.
+
+**Tests:** listed with IDs in `test/MEMBER4_TEST_CASES.md`, with the manual checks for the emulator. Integration test: `integration_test/offline_score_sync_test.dart` (**auto-test script:** include it; it needs a device because it uses the real encrypted database).
 
 ### Tests
 The template counter test was removed because it tested the old demo app.

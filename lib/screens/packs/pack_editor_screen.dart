@@ -9,10 +9,11 @@ import 'pack_question_screen.dart';
 import '../../theme/app_spacing.dart';
 
 class PackEditorScreen extends StatelessWidget {
-  const PackEditorScreen({super.key, this.pack, this.authorUid});
+  const PackEditorScreen({super.key, this.pack, this.authorUid, this.ownerUid});
 
   final QuestionPack? pack;
   final String? authorUid;
+  final String? ownerUid;
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +22,7 @@ class PackEditorScreen extends StatelessWidget {
         context.read<PackRepository>(),
         pack: pack,
         authorUid: authorUid,
+        ownerUid: ownerUid,
       ),
       child: const _PackEditorView(),
     );

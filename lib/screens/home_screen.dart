@@ -49,21 +49,28 @@ class _HomeScreenState extends State<HomeScreen> {
       'Leaderboards',
       Icons.leaderboard_outlined,
       Icons.leaderboard,
-      () => const LeaderboardScreen(),
+      () => LeaderboardScreen(reload: _reload[ShellTab.leaderboards.index]),
     ),
     _Tab(
       'History',
       Icons.history,
       Icons.history_toggle_off,
-      () => const HistoryScreen(),
+      () => HistoryScreen(reload: _reload[ShellTab.history.index]),
     ),
     _Tab(
       'Profile',
       Icons.person_outline,
       Icons.person,
-      () => const ProfileScreen(),
+      () => ProfileScreen(reload: _reload[ShellTab.profile.index]),
     ),
   ];
+
+  /// One signal per tab, sent when the player comes back to it. A kept tab
+  /// reads its data again then, so points from a new game show up.
+  final List<ValueNotifier<int>> _reload = List.generate(
+    ShellTab.values.length,
+    (_) => ValueNotifier<int>(0),
+  );
 
   int _index = 0;
   final Set<int> _opened = {0};
@@ -157,6 +164,9 @@ class _HomeScreenState extends State<HomeScreen> {
       // Signed out (or the app closed): no reminders for this player.
       notifications.stop();
     }
+    for (ValueNotifier<int> reload in _reload) {
+      reload.dispose();
+    }
     super.dispose();
   }
 
@@ -166,10 +176,14 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey _tabsKey = GlobalKey();
 
   void _select(int index) {
+    final bool comingBack = index != _index && _opened.contains(index);
     setState(() {
       _index = index;
       _opened.add(index);
     });
+    if (comingBack) {
+      _reload[index].value++;
+    }
   }
 
   Widget _body() {

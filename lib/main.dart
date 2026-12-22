@@ -30,6 +30,7 @@ import 'services/notification_state_store.dart';
 import 'services/pack_repository.dart';
 import 'services/pack_sharing.dart';
 import 'services/pending_score_store.dart';
+import 'services/player_store.dart';
 import 'services/question_source.dart';
 import 'services/score_sync.dart';
 import 'services/settings_store.dart';
@@ -42,6 +43,7 @@ import 'services/shared_pack_store.dart';
 import 'services/trivia_api.dart';
 import 'services/user_service.dart';
 import 'theme/app_theme.dart';
+import 'theme/soft_stretch.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -93,12 +95,15 @@ Future<void> main() async {
     () => localDatabase.database,
   );
 
+  PlayerStore playerStore = PlayerStore(() => localDatabase.database);
+
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider<SettingsProvider>.value(value: settings),
         Provider<PendingScoreStore>.value(value: pendingScores),
         Provider<ChallengeAttemptStore>.value(value: challengeAttempts),
+        Provider<PlayerStore>.value(value: playerStore),
         Provider<PackRepository>.value(value: packRepository),
         Provider<PackSharing>.value(value: packSharing),
         Provider<ScoreSync>.value(value: scoreSync),
@@ -204,13 +209,66 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
           child: Builder(
             builder: (context) => ChangeNotifierProvider<ProfileProvider>.value(
               value: context.read<AuthViewModel>().profileProvider,
-              child: _AppGate(onRetry: _retryInitialization),
+              child: _LocalPlayerRecording(
+                child: _AppGate(onRetry: _retryInitialization),
+              ),
             ),
           ),
         );
       },
     );
   }
+}
+
+/// Keeps the players table in the local database up to date with the
+/// signed-in account: its nickname, its total points and whether it is a
+/// guest. Tests may run without a PlayerStore, and then nothing is saved.
+class _LocalPlayerRecording extends StatefulWidget {
+  const _LocalPlayerRecording({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_LocalPlayerRecording> createState() => _LocalPlayerRecordingState();
+}
+
+class _LocalPlayerRecordingState extends State<_LocalPlayerRecording> {
+  LocalPlayerRecorder? _recorder;
+
+  @override
+  void initState() {
+    super.initState();
+    PlayerStore? store = Provider.of<PlayerStore?>(context, listen: false);
+    if (store == null) {
+      return;
+    }
+    AuthViewModel auth = context.read<AuthViewModel>();
+    ProfileProvider profile = context.read<ProfileProvider>();
+    _recorder = LocalPlayerRecorder(
+      store: store,
+      changes: Listenable.merge([auth, profile]),
+      currentPlayer: () {
+        User? user = auth.currentUser;
+        if (user == null) {
+          return null;
+        }
+        return PlayerStore.playerFor(
+          uid: user.uid,
+          isGuest: user.isAnonymous,
+          profile: profile.profile,
+        );
+      },
+    )..start();
+  }
+
+  @override
+  void dispose() {
+    _recorder?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// The theme mode the player chose. Tests and the startup screens may run
@@ -236,6 +294,7 @@ class _StartupApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _themeModeOf(context),
+      scrollBehavior: const SoftStretchScrollBehavior(),
       home: screen,
     );
   }
@@ -333,6 +392,7 @@ class _AppGateState extends State<_AppGate> {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _themeModeOf(context),
+      scrollBehavior: const SoftStretchScrollBehavior(),
       home: _screenFor(gate, auth),
       builder: (context, child) {
         final Widget navigator = KeyedSubtree(
